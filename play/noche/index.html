@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#02030a">
+<title>Noche de nodos · Lu Ambriz</title>
+<meta name="description" content="Lu Ambriz's work as a night sky: every star a pixel, each kind of work placed where it actually lives, and every light in the valley a Bitcoin node.">
+<link rel="icon" type="image/png" href="../../favicon.png">
+<link rel="stylesheet" href="../shared/shell.css">
+<style>
+body{background:#02030a}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+body.intro .ui:not(#cap):not(#skip),body.intro #ctl{opacity:0;pointer-events:none}
+#labels{position:fixed;inset:0;z-index:4;pointer-events:none}
+.lab{position:absolute;left:0;top:0;font:12px var(--f-sans);color:#d9e0f3c0;white-space:nowrap;text-shadow:0 1px 6px #000;pointer-events:none}
+#ctl{position:fixed;z-index:6;top:calc(58px + env(safe-area-inset-top,0px));left:0;right:0;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:0 12px;transition:opacity .5s}
+body.photo #ctl{opacity:0;pointer-events:none}
+.seg{display:inline-flex;background:#0A0E1Acc;border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button,.tog{min-height:34px;padding:0 12px;border-radius:999px;font-size:13px;color:var(--fg2);white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--fg);color:#02030a}
+.tog{border:1px solid var(--line);background:#0A0E1Acc}
+.tog[aria-pressed=true]{color:var(--fg);border-color:var(--fg2)}
+#legend{left:max(14px,2vw);bottom:max(14px,calc(2vh + env(safe-area-inset-bottom,0px)));width:min(420px,62vw);background:#02030acc;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:12.5px;line-height:1.45}
+#legend p{margin:0 0 5px;display:flex;gap:8px;align-items:baseline}
+#legend p i{flex:none;width:9px;height:9px;border-radius:50%;transform:translateY(1px)}
+#legend b{font:600 12px var(--f-mono);color:var(--fg)}
+#legend .more{display:none}
+#legend.open .more{display:flex}
+#legend small{display:block;color:var(--mute);font-size:12px;margin-top:4px}
+#legT{margin-top:2px;font:12px var(--f-mono);color:var(--fg2);border-bottom:1px solid var(--line2)}
+#shoot{right:max(16px,2vw);bottom:max(48px,calc(5vh + env(safe-area-inset-bottom,0px)))}
+#htip{left:0;top:0;pointer-events:none;background:#0E1322f0;border:1px solid var(--line2);border-radius:10px;padding:8px 11px;min-width:190px;max-width:280px;opacity:0;transition:opacity .15s}
+#htip.on{opacity:1}
+#htT{font-weight:600;font-size:14px;line-height:1.25}
+#htP{font:12px var(--f-mono);color:var(--wit);margin-top:4px}
+#htP i{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin:0 3px;border:1px solid #fff4}
+#htL{font-size:12px;color:var(--mute);margin-top:2px}
+#cap{left:50%;bottom:13vh;transform:translateX(-50%);text-align:center;width:min(920px,92vw);pointer-events:none;opacity:0}
+#cap.on{opacity:1;animation:cap 1.4s both}
+@keyframes cap{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+#capA{font:clamp(30px,4.4vw,56px)/1.02 var(--f-marq);text-transform:uppercase;letter-spacing:.01em;text-wrap:balance;text-shadow:0 2px 24px #000}
+#capB{font:600 clamp(12px,1.2vw,14px) var(--f-mono);color:var(--wit);margin-top:12px;white-space:pre-line}
+#capA.big{font-size:clamp(46px,7vw,92px);color:var(--utxo)}
+#unb{left:50%;bottom:max(22px,calc(3vh + env(safe-area-inset-bottom,0px)));transform:translateX(-50%)}
+#skip{right:max(16px,2vw);bottom:max(48px,5vh);opacity:0;pointer-events:none}
+body.intro #skip{opacity:1;pointer-events:auto}
+#bolt{left:50%;top:calc(108px + env(safe-area-inset-top,0px));transform:translateX(-50%);font:600 12px var(--f-mono);color:var(--fg);background:#0A0E1Acc;border:1px solid var(--line2);border-radius:999px;padding:6px 12px;opacity:0;pointer-events:none;white-space:nowrap}
+#bolt.on{animation:bolt 4s}
+@keyframes bolt{10%,75%{opacity:1}100%{opacity:0}}
+#atlas{position:fixed;z-index:26;top:0;left:0;bottom:0;width:min(420px,100vw);background:#070A13f5;border-right:1px solid var(--line);padding:calc(70px + env(safe-area-inset-top,0px)) 16px 30px;overflow-y:auto;transform:translateX(-102%);transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+#atlas.on{transform:none}
+#atlas header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+#atlas h3{margin:0;font:28px var(--f-marq);text-transform:uppercase}
+#alist h4{margin:16px 0 8px;font:600 12px var(--f-mono);color:var(--fg2);text-transform:uppercase;letter-spacing:.06em}
+#alist h4 span{color:var(--fg)}
+#alist h4[data-g=utxo]{color:var(--utxo)}#alist h4[data-g=witness]{color:var(--wit)}#alist h4[data-g=arweave]{color:var(--ar)}#alist h4[data-g=cp]{color:#a996ff}#alist h4[data-g=x]{color:var(--rosa)}
+.ag{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ag button{display:flex;flex-direction:column;gap:4px;text-align:left;padding:4px;border-radius:8px;border:1px solid var(--line);background:var(--panel)}
+.ag button:hover{border-color:var(--fg2)}
+.ag img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:5px;background:#000}
+.ag img.px{image-rendering:pixelated;object-fit:contain}
+.ag span{font-size:11px;line-height:1.2;color:var(--fg2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media (max-width:760px){
+  #ctl{gap:6px;top:calc(54px + env(safe-area-inset-top,0px))}#ctl .opt{display:none}.seg button,.tog{min-height:32px;padding:0 9px;font-size:12px}
+  #legend{width:calc(100vw - 28px);bottom:calc(84px + env(safe-area-inset-bottom,0px))}#legend .more{display:none!important}
+}
+</style>
+<script type="importmap">{"imports":{"three":"../three/build/three.webgpu.js","three/webgpu":"../three/build/three.webgpu.js","three/tsl":"../three/build/three.tsl.js","three/addons/":"../three/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="scene" role="img" aria-label="Un cielo nocturno hecho con las obras de Lu Ambriz: cada estrella es un pixel."></canvas>
+<div id="labels" hidden></div>
+<div id="say" class="sr" aria-live="polite"></div>
+
+<nav id="ctl" aria-label="Controles del cielo">
+  <div class="seg" role="group" id="speedbox" aria-label="Tiempo"><button data-speed="pause" data-t="pause">Pausa</button><button data-speed="slow" data-t="slow">Lento</button><button data-speed="fast" data-t="fast">Rápido</button></div>
+  <div class="seg" role="group" id="nodebox" aria-label="Nodo"><button data-node="archive" data-t="archive">Nodo de archivo</button><button data-node="pruned" data-t="pruned">Nodo podado</button></div>
+  <button class="tog opt" id="lines" data-t="lines" aria-pressed="true">Líneas</button>
+  <button class="tog opt" id="names" data-t="names" aria-pressed="false">Nombres</button>
+  <button class="tog" id="atlasbtn" data-t="atlas">Atlas</button>
+  <button class="tog opt" id="replay" data-t="intro">Intro</button>
+  <button class="tog opt" id="photo" data-t="photo">Foto</button>
+</nav>
+
+<section id="legend" class="ui" aria-label="Leyenda">
+  <p><i style="background:var(--utxo)"></i><span><b id="lgUtxo"></b> <span id="lgUtxoT"></span></span></p>
+  <p><i style="background:var(--wit)"></i><span><b id="lgWit"></b> <span id="lgWitT"></span></span></p>
+  <p><i style="background:var(--ar)"></i><span><b id="lgAr"></b> <span id="lgArT"></span></span></p>
+  <p class="more"><i style="background:var(--violet)"></i><span><b id="lgCp"></b> <span id="lgCpT"></span></span></p>
+  <p class="more"><i style="background:var(--rosa)"></i><span><b id="lgX"></b> <span id="lgXT"></span></span></p>
+  <p class="more"><i style="background:#ffb85c"></i><span><b id="lgWin"></b> <span id="lgWinT"></span></span></p>
+  <p class="more"><i style="background:#ffb85c;opacity:.6"></i><span><b id="lgNodes"></b> <span id="lgNodesT"></span></span></p>
+  <small id="lgNote"></small>
+  <button id="legT" data-t="more">Más</button>
+</section>
+<button id="shoot" class="ui tog" data-t="shoot">Siguiente bloque ✦</button>
+<div id="htip" class="ui" role="status"><div id="htT"></div><div id="htP"></div><div id="htL"></div></div>
+<button id="unb" class="ui pbtn primary" data-t="back" hidden>Volver al cielo</button>
+<div id="bolt" class="ui" role="status"></div>
+<div id="cap" class="ui" aria-live="polite"><div id="capA"></div><div id="capB"></div></div>
+<button id="skip" class="ui tog" data-t="skip">Saltar</button>
+
+<aside id="atlas" aria-label="Atlas"><header><h3 data-t="atlas">Atlas</h3><button class="pbtn sm" id="aclose" data-t="close">Cerrar</button></header><div id="alist"></div></aside>
+
+<section class="pstart" id="landing" style="background-image:url(../posters/noche.webp)">
+  <div class="card"><div class="inner">
+    <p class="eyebrow green" id="iEye">Juega · Lu Ambriz</p>
+    <h1>Noche<br><em>de nodos</em></h1>
+    <p class="lede" id="iLede"></p>
+    <p class="lede" id="iHow"></p>
+    <blockquote id="iQuote"><p></p><footer></footer></blockquote>
+    <div class="meter" id="meter"></div>
+    <div class="bar" id="bar"><i></i></div>
+    <div class="opts"><button class="pbtn primary" id="go" disabled>…</button></div>
+    <small id="iCredit"></small>
+  </div></div>
+</section>
+
+<script type="module">
+import('./main.js').catch((e) => {
+  const d = document.getElementById('go'); d.textContent = document.documentElement.lang === 'en' ? 'Could not start' : 'No se pudo iniciar'; d.disabled = true;
+  const s = document.createElement('p'); s.className = 'err'; s.textContent = String(e && e.message || e);
+  document.querySelector('#landing .inner').appendChild(s); console.error(e);
+});
+</script>
+</body>
+</html>

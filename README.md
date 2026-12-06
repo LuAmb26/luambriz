@@ -14,6 +14,7 @@ The website of Lu Ambriz, Mexico City artist: UTXO art on Bitcoin, Ordinals, ACM
 - Spanish links: https://luambriz.ar.io/#es opens the site in Spanish, and so does any section with `es.` in front (`#es.work`, `#es.w-s17584`). Visitors whose browser is set to Spanish are offered Spanish once.
 - `404.html` is the page-not-found page; it forwards short addresses such as `/luambriz/w-s17584` to that work.
 - `img/w160`, `img/w360`, `img/w720` and `img/w1280` hold smaller WebP copies of large photos; the page picks one by screen size and shows the original in the viewer.
+- `play/` holds two rooms the site opens full-screen: Lotería de bloques (`#loteria`) and Noche de nodos (`#noche`). They are built from this page's own catalogue and images; `play/three/` is a Three.js build (WebGPU, falling back to WebGL 2) used only there. Like the header chip, the rooms read the latest Bitcoin block from mempool.space (blockstream.info as backup); the node count in Noche de nodos is a bitnodes.io snapshot taken when the site was built.
 - https://luambriz.ar.io/ is an ArNS name on Arweave. It points to a small frame page (`arweave/site/`) that shows this GitHub Pages site full-window. Updates pushed here appear there with no re-publishing.
 - `arweave/deploy-arweave.sh` publishes the frame page, following `arweave/GO_LIVE.md`. Re-publish only when files in `arweave/site/` change.
 

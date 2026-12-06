@@ -693,6 +693,46 @@ footer.site{border-top:1px solid var(--line);background:var(--bg)}
 body:not(.ready) footer.site{display:none}
 .icon-chip.mail-chip{display:inline-flex}
 .block-chip.is-snap i{background:var(--mute);box-shadow:none}
+/* r20: the play rooms (play/loteria, play/noche) and their ways in */
+.bc-wrap{position:relative;display:inline-flex}
+button.block-chip{font-family:var(--f-mono);font-size:12px}
+.block-chip .chev{width:10px;height:10px;flex:none;opacity:.75;transition:transform .2s}
+.block-chip[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.bc-menu{position:absolute;right:0;top:calc(100% + 10px);z-index:60;width:min(340px,88vw);padding:8px;background:var(--panel);border:1px solid var(--line2);border-radius:16px;box-shadow:0 22px 60px rgba(0,0,0,.55)}
+.bc-menu[hidden]{display:none}
+.bc-note{padding:6px 10px 10px;margin-bottom:6px;font-size:12px;line-height:1.45;color:var(--mute);border-bottom:1px solid var(--line)}
+.bc-item{display:grid;grid-template-columns:52px 1fr;column-gap:12px;align-items:center;padding:8px 10px;border-radius:12px;color:var(--fg);text-decoration:none}
+.bc-item:hover,.bc-item:focus-visible{background:var(--panel2);outline:none}
+.bc-item img{grid-row:span 2;width:52px;height:52px;border-radius:10px;object-fit:cover;background:var(--bg2)}
+.bc-item b{font-family:var(--f-marq);font-weight:400;font-size:18px;line-height:1.1;letter-spacing:.01em;text-transform:uppercase}
+.bc-item span{font-size:13px;line-height:1.35;color:var(--fg2)}
+@media (max-width:520px){.bc-wrap{display:none}}
+.play-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(12px,1.6vw,20px);margin-top:clamp(22px,3vw,34px)}
+.play-tile{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;min-height:clamp(280px,32vw,420px);padding:clamp(18px,2.4vw,28px);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;color:var(--fg);text-decoration:none;background:var(--panel)}
+.play-tile::before{content:"";position:absolute;inset:0;z-index:-2;background:var(--pt) center/cover no-repeat;transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+.play-tile::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(7,10,19,0) 28%,rgba(7,10,19,.92) 86%)}
+.play-tile:hover{border-color:var(--line2)}
+.play-tile:hover::before{transform:scale(1.035)}
+html.still .play-tile::before{transition:none}
+html.still .play-tile:hover::before{transform:none}
+.play-tile:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
+.pt-k{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--utxo)}
+.play-tile.t-lot .pt-k{color:var(--rosa)}
+.pt-t{font-family:var(--f-marq);font-size:clamp(34px,4.2vw,60px);line-height:.95;letter-spacing:.005em;text-transform:uppercase}
+.pt-s{max-width:46ch;color:var(--fg2)}
+.pt-go{margin-top:4px;font-weight:600}
+@media (max-width:760px){.play-tiles{grid-template-columns:1fr}}
+.node-play{display:inline-block;margin-top:18px}
+.foot-play{margin-top:10px;font-size:15px;color:var(--mute)}
+.foot-play a{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--line2)}
+.foot-play a:hover{border-color:var(--utxo)}
+.room{position:fixed;inset:0;z-index:1000;background:#070A13;opacity:0;transition:opacity .3s}
+.room.on{opacity:1}
+.room[hidden]{display:none}
+html.still .room{transition:none}
+.room iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#070A13}
+.room iframe[hidden]{display:none}
+html.room-open,html.room-open body{overflow:hidden}
 .hero-one{margin-top:22px;font-size:clamp(18px,1.55vw,22px);line-height:1.5;color:var(--fg2);max-width:34ch}
 .hero-text .hero-one{max-width:34ch}
 .hero-why{display:flex;flex-wrap:wrap;gap:10px 24px}
@@ -777,7 +817,7 @@ body:not(.ready) footer.site{display:none}
       <a class="chip icon-chip mail-chip" href="#contact" data-i18n-attr="aria-label:nav.contact;title:nav.contact"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.6"/><path d="M4.2 7.2l7.8 5.9 7.8-5.9"/></svg></a>
       <a class="chip icon-chip" href="https://www.instagram.com/lu.aambriz/" target="_blank" rel="noopener" aria-label="Instagram @lu.aambriz"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="5.2"/><circle cx="12" cy="12" r="4.1"/><circle cx="17.3" cy="6.7" r="1.15" fill="currentColor" stroke="none"/></svg></a>
       <a class="chip icon-chip" href="https://x.com/ByLuaambriz" target="_blank" rel="noopener" aria-label="X @ByLuaambriz"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M17.75 3h3.07l-6.71 7.67L22 21h-6.18l-4.84-6.33L5.44 21H2.37l7.18-8.2L2 3h6.33l4.38 5.79L17.75 3zm-1.08 16.18h1.7L7.4 4.73H5.57l11.1 14.45z"/></svg></a>
-      <span class="chip block-chip num" id="blockChip"><i aria-hidden="true"></i><span id="blockChipTxt">Block 973,099</span></span>
+      <span class="bc-wrap"><button type="button" class="chip block-chip num" id="blockChip" aria-expanded="false" aria-controls="bcMenu"><i aria-hidden="true"></i><span id="blockChipTxt">Block 973,099</span><svg class="chev" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="bc-menu" id="bcMenu" hidden><p class="bc-note mono" id="bcNote"></p><a class="bc-item" href="#noche"><img src="play/posters/noche-s.webp" alt="" width="52" height="52" loading="lazy"><b data-i18n="play.noche.t"></b><span data-i18n="play.noche.m"></span></a><a class="bc-item" href="#loteria"><img src="play/posters/loteria-s.webp" alt="" width="52" height="52" loading="lazy"><b data-i18n="play.lot.t"></b><span data-i18n="play.lot.m"></span></a></div></span>
       <a class="chip collect-pill" href="#collect" data-i18n="nav.collect">Collect</a>
       <button type="button" class="chip" id="langBtn" aria-label="Ver en español">ES</button>
     </div>
@@ -883,6 +923,19 @@ body:not(.ready) footer.site{display:none}
         <a class="lnk" href="#onchain" data-i18n="layers.more"></a>
       </div>
       <div class="layers" id="layersHome"></div>
+    </div>
+  </section>
+
+  <section class="band pad" id="playSec" aria-labelledby="playTitle">
+    <div class="wrap">
+      <div class="sec-head">
+        <div><p class="eyebrow green" data-i18n="play.eyebrow"></p><h2 class="h2" id="playTitle" data-i18n="play.title"></h2></div>
+        <p class="body" style="max-width:46ch" data-i18n="play.lede"></p>
+      </div>
+      <div class="play-tiles">
+        <a class="play-tile t-lot" href="#loteria" style="--pt:url(play/posters/loteria.webp)"><span class="pt-k" data-i18n="play.lot.k"></span><span class="pt-t" data-i18n="play.lot.t"></span><span class="pt-s" data-i18n="play.lot.s"></span><span class="pt-go" data-i18n="play.go"></span></a>
+        <a class="play-tile t-noche" href="#noche" style="--pt:url(play/posters/noche.webp)"><span class="pt-k" data-i18n="play.noche.k"></span><span class="pt-t" data-i18n="play.noche.t"></span><span class="pt-s" data-i18n="play.noche.s"></span><span class="pt-go" data-i18n="play.go"></span></a>
+      </div>
     </div>
   </section>
 
@@ -1051,7 +1104,7 @@ body:not(.ready) footer.site{display:none}
         <div><p class="eyebrow" data-i18n="oc.eyebrow"></p><h1 class="h2" data-i18n="oc.title" style="font-size:clamp(36px,5vw,72px)"></h1></div>
         <p class="body" style="max-width:48ch" data-i18n="oc.lede"></p>
       </div>
-      <div class="node"><p class="eyebrow" data-i18n="oc.node"></p><div class="layers" id="layersFull"></div></div>
+      <div class="node"><p class="eyebrow" data-i18n="oc.node"></p><div class="layers" id="layersFull"></div><a class="lnk node-play" href="#noche" data-i18n="play.oc"></a></div>
     </div>
   </section>
   <section class="band pad" id="oaSec" aria-labelledby="oaTitle">
@@ -1220,6 +1273,7 @@ body:not(.ready) footer.site{display:none}
     <h2 class="foot-h" data-i18n="ft.title"></h2>
     <div class="ctas"><a class="btn primary" href="#collect" data-i18n="ft.collect"></a><a class="btn" href="#contact" data-i18n="ft.msg"></a></div>
     <p class="foot-mail"><a id="ftMail" href="#contact"></a></p>
+    <p class="foot-play"><span data-i18n="play.eyebrow"></span>: <a href="#loteria" data-i18n="play.lot.t"></a> <span aria-hidden="true">·</span> <a href="#noche" data-i18n="play.noche.t"></a></p>
     <div class="foot-row">
       <nav aria-label="Social">
         <a href="https://www.instagram.com/lu.aambriz/" target="_blank" rel="noopener">Instagram</a>
@@ -1289,6 +1343,7 @@ let STILL = REDUCE;   /* motion paused: starts paused with reduce-motion, then f
 try { const m = localStorage.getItem('lu-motion'); if (m === 'off' || m === 'on') STILL = m === 'off'; } catch(e) {}
 const motionHooks = [];
 const LIVE = {tip: 0, disp: 0, src: ''};
+let ROOM_OPEN = false, NAV_FROM = null; const roomHooks = [];   /* r20: a play room is open over the page */
 const CSSV = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -1370,6 +1425,10 @@ en:{
  'phy.eyebrow':'Physical','phy.title':'The pixel, by hand.','phy.lede':'Lu paints her on-chain works back onto canvas, square by square. Her work also takes shape as fashion, merch and neon body art. From now on, every physical piece she sells comes with its own NFT, a certificate of authenticity and a digital collectible in one.',
  'oc.eyebrow':'On-chain','oc.title':'Why every node keeps her art.','oc.lede':'Most digital art points to a file stored somewhere else. UTXO art is the file: its bytes are written into transaction outputs that every full node keeps in its UTXO set. Ordinals are on-chain too, but in witness data inside blocks, and a pruned node deletes old blocks to save space. As the chain grows, keeping every block gets harder, and that history rests with the nodes that still do. UTXO art stays on every node, as distributed, decentralized and accessible as Bitcoin itself.',
  'oc.node':'Inside a full node',
+ 'play.eyebrow':'Play','play.title':'Play with the work.','play.lede':'Two rooms built from her real catalogue: every card and every star is one of her works, with its on-chain proof.','play.go':'Open →',
+ 'play.lot.t':'Lotería de bloques','play.lot.k':'Each work once','play.lot.s':'Her works as a lotería deck. New Bitcoin blocks call the cards.','play.lot.m':'Bitcoin blocks call her works as lotería cards.',
+ 'play.noche.t':'Noche de nodos','play.noche.k':'Every pixel a star','play.noche.s':'Her whole catalogue as a night sky, each work where it lives. Every light in the valley is a Bitcoin node.','play.noche.m':'Her works as a night sky, one star per pixel.',
+ 'play.oc':'See it as a night sky →','play.chip':'Opens: two rooms built from her blocks',
  'pr.eyebrow':'Proof','pr.title':'These 5,975 bytes are the whole artwork.','pr.lede':'Her work #55,421 was written across the 151 outputs of a single transaction. Each output carries 53 bytes of the encoded message, about 40 bytes of the PNG. Read them back in order and you get this exact file.',
  'pr.play':'Rebuild from bytes','pr.range':'Bytes read','pr.read':'{n} of 5,975 bytes read','pr.hex':'The bytes of work #55,421 in hexadecimal','pr.alt':'Work #55,421 rebuilt from its bytes',
  'hx.sig':'PNG signature','hx.hdr':'IHDR: size and colour type','hx.plte':'PLTE: palette','hx.idat':'IDAT: compressed pixels','hx.end':'IEND: end of file','hx.oth':'Other chunks',
@@ -1549,6 +1608,10 @@ es:{
  'phy.eyebrow':'Física','phy.title':'El pixel, a mano.','phy.lede':'Lu vuelve a pintar sus obras on-chain sobre lienzo, cuadro por cuadro. Su obra también toma forma en moda, merch y body paint neón. A partir de ahora, cada pieza física que venda incluye su propio NFT, un certificado de autenticidad y un coleccionable digital en uno.',
  'oc.eyebrow':'On-chain','oc.title':'Por qué cada nodo guarda su arte.','oc.lede':'Casi todo el arte digital apunta a un archivo guardado en otro lugar. El arte UTXO es el archivo: sus bytes están escritos en salidas de transacción que cada nodo completo guarda en su UTXO set. Los Ordinals también están on-chain, pero en los datos witness dentro de los bloques, y un nodo podado borra los bloques antiguos para ahorrar espacio. A medida que la cadena crece, guardar cada bloque es más difícil, y esa historia queda en los nodos que todavía lo hacen. El arte UTXO permanece en cada nodo, tan distribuido, descentralizado y accesible como Bitcoin mismo.',
  'oc.node':'Dentro de un nodo completo',
+ 'play.eyebrow':'Juega','play.title':'Juega con la obra.','play.lede':'Dos cuartos hechos con su catálogo real: cada carta y cada estrella es una de sus obras, con su prueba on-chain.','play.go':'Abrir →',
+ 'play.lot.t':'Lotería de bloques','play.lot.k':'Cada obra una vez','play.lot.s':'Su obra como baraja de lotería. Los bloques nuevos de Bitcoin cantan las cartas.','play.lot.m':'Los bloques de Bitcoin cantan sus obras como cartas de lotería.',
+ 'play.noche.t':'Noche de nodos','play.noche.k':'Cada pixel una estrella','play.noche.s':'Todo su catálogo como un cielo de noche, cada obra donde vive. Cada luz del valle es un nodo de Bitcoin.','play.noche.m':'Su obra como cielo de noche, una estrella por pixel.',
+ 'play.oc':'Míralo como cielo de noche →','play.chip':'Abre: dos cuartos hechos con sus bloques',
  'pr.eyebrow':'Prueba','pr.title':'Estos 5,975 bytes son la obra completa.','pr.lede':'Su obra #55,421 se escribió en las 151 salidas de una sola transacción. Cada salida lleva 53 bytes del mensaje codificado, unos 40 bytes del PNG. Léelos en orden y obtienes exactamente este archivo.',
  'pr.play':'Reconstruir desde los bytes','pr.range':'Bytes leídos','pr.read':'{n} de 5,975 bytes leídos','pr.hex':'Los bytes de la obra #55,421 en hexadecimal','pr.alt':'Obra #55,421 reconstruida desde sus bytes',
  'hx.sig':'Firma PNG','hx.hdr':'IHDR: tamaño y tipo de color','hx.plte':'PLTE: paleta','hx.idat':'IDAT: pixeles comprimidos','hx.end':'IEND: fin del archivo','hx.oth':'Otros bloques',
@@ -1731,7 +1794,7 @@ const LP = /^(es|en)(?:\.|$)/;
 function hashBase(){ return decodeURIComponent((location.hash || '').slice(1)).replace(LP, ''); }
 function setHash(h){   /* replaceState keeps the path (entry pages) and the language prefix; 'luhash' tells the frame */
   const full = LANG !== PAGE_LANG ? LANG + (h ? '.' + h : '') : h, url = location.pathname + location.search + (full ? '#' + full : '');
-  if (url !== location.pathname + location.search + location.hash) { history.replaceState(null, '', url); dispatchEvent(new Event('luhash')); }
+  if (url !== location.pathname + location.search + location.hash) { history.replaceState(history.state, '', url); dispatchEvent(new Event('luhash')); }
 }
 function route(){
   const raw = decodeURIComponent((location.hash || '').slice(1)), m = raw.match(LP), h = raw.replace(LP, '');
@@ -1742,6 +1805,9 @@ function setTitle(){ const x = dKey && BY[dKey]; document.title = x ? title(x) +
 /* public build: the tabs get real addresses (entry pages); a plain click still switches in place */
 function tabHrefs(){ if (!window.LU_PAGES) return; $$('#tabs a[data-tab]').forEach(a => { const v = a.dataset.tab; a.setAttribute('href', (LANG === 'es' ? 'es/' : '') + (v === 'home' ? '' : v + '/') || './'); }); }
 function routeTo(h){
+  const rm = h.match(/^(loteria|noche)(?:\.w-([A-Za-z0-9_-]+))?$/);
+  if (rm) { closeDrawer(true); LB.close(); Contact.close(true); if (!curView) showView(VIEWS.includes(START.view) ? START.view : 'home'); Room.open(rm[1], rm[2] || '', NAV_FROM); return; }
+  Room.close();
   if (h === 'contact' || h.startsWith('contact-')) { closeDrawer(true); LB.close(); if (!curView) showView('home'); Contact.open(h.slice(8)); return; }
   Contact.close(true);
   if (h.startsWith('w-') && BY[h.slice(2)]) {
@@ -1766,7 +1832,61 @@ function showView(v){
   hooks.forEach(fn => fn(v));
 }
 const hooks = [];
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', e => { NAV_FROM = e.oldURL || ''; route(); NAV_FROM = null; });
+
+/* ---------------- r20: play rooms, full-screen over the page (play/loteria, play/noche) ---------------- */
+const Room = (function(){
+  const NAME = {loteria: 'Lotería de bloques', noche: 'Noche de nodos'}, frames = {};
+  let box = null, cur = '', opener = null, killT = 0;
+  const pause = (f, on) => { try { const r = f && f.contentWindow && f.contentWindow.__luRoom; if (r) r.pause(on); } catch(e) {} };
+  function open(name, w, nav){
+    clearTimeout(killT);
+    if (!cur) opener = document.activeElement;
+    if (!history.state || !history.state.luRoom) history.replaceState({luRoom: nav != null ? 'nav' : 'direct'}, '', location.href);
+    if (!box) { box = document.createElement('div'); box.className = 'room'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); document.body.appendChild(box); }
+    let f = frames[name];
+    if (f && w && f.dataset.w !== w) { f.remove(); f = null; }   /* a link to another work starts over; Back keeps the game */
+    if (!f) { f = document.createElement('iframe'); f.src = 'play/' + name + '/?lang=' + LANG + (w ? '&w=' + encodeURIComponent(w) : ''); f.dataset.w = w; f.title = NAME[name]; f.setAttribute('allow', 'autoplay; fullscreen'); box.appendChild(f); frames[name] = f; }
+    else pause(f, false);
+    Object.keys(frames).forEach(k => { frames[k].hidden = k !== name; });
+    box.setAttribute('aria-label', NAME[name]); box.hidden = false; cur = name;
+    ROOM_OPEN = true; document.documentElement.classList.add('room-open'); roomHooks.forEach(fn => fn());
+    requestAnimationFrame(() => { box.classList.add('on'); try { f.focus(); } catch(e) {} });
+    liveDisp();
+  }
+  function close(){
+    if (!cur) return;
+    pause(frames[cur], true);
+    box.classList.remove('on'); box.hidden = true; cur = '';
+    ROOM_OPEN = false; document.documentElement.classList.remove('room-open'); roomHooks.forEach(fn => fn());
+    const o = opener; opener = null; if (o && o.focus && document.contains(o)) { try { o.focus({preventScroll: true}); } catch(e) {} }
+    killT = setTimeout(() => { Object.keys(frames).forEach(k => { frames[k].remove(); delete frames[k]; }); }, 600000);   /* kept 10 minutes for Back */
+  }
+  function leave(){
+    if (!cur) return;
+    if (history.state && history.state.luRoom === 'nav') { history.back(); return; }
+    history.replaceState(null, '', location.pathname + location.search + (LANG !== PAGE_LANG ? '#' + LANG : ''));
+    dispatchEvent(new Event('luhash')); route();
+  }
+  return {open, close, leave, get cur(){ return cur; }};
+})();
+window.LUSITE = {
+  room(action, d){ d = d || {};
+    if (action === 'close') Room.leave();
+    else if (action === 'work' && d.k && BY[d.k]) location.hash = 'w-' + d.k;
+    else if (action === 'lang' && (d.lang === 'en' || d.lang === 'es') && d.lang !== LANG) { LANG = d.lang; LANG_SET = true; try { localStorage.setItem('lu-lang', LANG); } catch(e) {} applyLang(); setHash(hashBase()); }
+    else if (action === 'motion') setMotion(!!d.off);
+  },
+  live(){ return {tip: LIVE.tip || null, src: LIVE.src, disp: LIVE.disp ? Object.fromEntries(DISP_TARGETS().map(x => [x.k, x.disp || []])) : null}; }
+};
+(function(){   /* the header's block chip: a small menu with the block note and both rooms */
+  const b = $('#blockChip'), m = $('#bcMenu'); if (!b || !m) return;
+  const set = on => { m.hidden = !on; b.setAttribute('aria-expanded', String(on)); };
+  b.addEventListener('click', e => { e.stopPropagation(); set(m.hidden); });
+  document.addEventListener('click', e => { if (!m.hidden && !e.target.closest('#bcMenu')) set(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !m.hidden) { set(false); b.focus(); } });
+  m.addEventListener('click', e => { if (e.target.closest('a')) set(false); });
+})();
 
 /* ---------------- i18n apply ---------------- */
 function applyLang(){
@@ -1779,7 +1899,7 @@ function applyLang(){
   renders.forEach(fn => fn()); tabHrefs(); if (curView) setTitle();
 }
 function chipUpdate(){ const c = $('#blockChip'), live = LIVE.tip > 0, n = fmt(TIP()), tip = t(live ? 'chip.live' : 'chip.snap', {src: LIVE.src});
-  c.classList.toggle('is-snap', !live); $('#blockChipTxt').textContent = t('block') + ' ' + n; c.title = tip; c.setAttribute('aria-label', t('block') + ' ' + n + '. ' + tip); }
+  c.classList.toggle('is-snap', !live); $('#blockChipTxt').textContent = t('block') + ' ' + n; c.title = tip; c.setAttribute('aria-label', t('block') + ' ' + n + '. ' + tip + '. ' + t('play.chip')); const bn = $('#bcNote'); if (bn) bn.textContent = t('block') + ' ' + n + ' · ' + tip; }
 /* pause / play: one setting for every moving part (marquee, 3D hero, selected-works carousel, on-chain nodes) */
 function applyMotion(){ document.documentElement.classList.toggle('still', STILL); $$('[data-motion]').forEach(b => { const k = t(STILL ? 'mo.play' : 'mo.pause'); b.setAttribute('aria-label', k); b.title = k; }); }
 function setMotion(off){ STILL = off; try { localStorage.setItem('lu-motion', off ? 'off' : 'on'); } catch(e) {} applyMotion(); motionHooks.forEach(fn => fn()); }
@@ -1948,7 +2068,7 @@ renders.push(() => Loom.caption());
 /* pause canvases when off-screen or on another tab */
 (function(){
   const vis = {hero: false, loom: false};
-  const sync = () => { const home = curView === 'home' && !document.hidden;
+  const sync = () => { const home = curView === 'home' && !document.hidden && !ROOM_OPEN;
     if (home && vis.hero) Hero.start(); else Hero.stop();
     if (home && vis.loom) Loom.start(); else Loom.stop(); };
   if ('IntersectionObserver' in window) {
@@ -1957,6 +2077,7 @@ renders.push(() => Loom.caption());
   } else { vis.hero = vis.loom = true; }
   document.addEventListener('visibilitychange', sync);
   hooks.push(v => { if (v === 'home') requestAnimationFrame(() => { Hero.layout(); sync(); }); else sync(); });
+  roomHooks.push(sync);
 })();
 
 /* ---------------- lightbox ---------------- */
@@ -2233,11 +2354,12 @@ const Nodes = (function(){
 })();
 (function(){
   let vis = false;
-  const sync = () => { if (curView === 'onchain' && !document.hidden && vis) Nodes.start(); else Nodes.stop(); };
+  const sync = () => { if (curView === 'onchain' && !document.hidden && vis && !ROOM_OPEN) Nodes.start(); else Nodes.stop(); };
   if ('IntersectionObserver' in window) new IntersectionObserver(es => { es.forEach(e => vis = e.isIntersecting); sync(); }).observe($('#nodes')); else vis = true;
   document.addEventListener('visibilitychange', sync);
   hooks.push(() => requestAnimationFrame(sync));
   motionHooks.push(() => { Nodes.stop(); sync(); });
+  roomHooks.push(sync);
 })();
 
 /* ---------------- work: other blockchains ---------------- */

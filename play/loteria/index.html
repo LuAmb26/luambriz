@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070A13">
+<title>Lotería de bloques · Lu Ambriz</title>
+<meta name="description" content="Lu Ambriz's work as a lotería deck: 95 cards, one for every work on her site, with each card's on-chain proof. Real Bitcoin blocks can call the cards.">
+<link rel="icon" type="image/png" href="../../favicon.png">
+<link rel="stylesheet" href="../shared/shell.css">
+<style>
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+#caller{top:clamp(80px,14vh,160px);left:70.5%;right:max(14px,2vw);max-width:440px;opacity:0;transform:translateY(8px)}
+#caller.on{opacity:1;transform:none;transition:opacity .5s .55s,transform .5s .55s}
+#cnum{font:600 12px var(--f-mono);color:var(--rosa);letter-spacing:.06em;text-transform:uppercase}
+#cname{font:clamp(32px,4.2vw,56px)/.98 var(--f-marq);margin:6px 0 4px;text-transform:uppercase;letter-spacing:.01em;text-wrap:balance}
+#csub{color:var(--fg2);margin:0 0 10px;font-size:15px}
+#csub:empty,#crec:empty,#cblock:empty{display:none}
+#cfacts{font:13px/1.55 var(--f-mono);color:var(--fg);margin:0}
+#crec{display:inline-block;margin:10px 0 0;padding:6px 10px;border:1px solid #F5B83D55;border-radius:999px;font-size:13px;color:var(--wit)}
+#cblock{font:12px var(--f-mono);color:var(--mute);margin-top:10px}
+#bl{left:max(14px,2vw);bottom:max(14px,calc(2vh + env(safe-area-inset-bottom,0px)));display:flex;flex-direction:column;gap:8px;align-items:flex-start;max-width:min(560px,48vw)}
+#bl .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#optT{display:none}
+.seg{display:inline-flex;background:#0A0E1Acc;border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button,.tog{min-height:34px;padding:0 12px;border-radius:999px;font-size:13px;color:var(--fg2);white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+.tog{border:1px solid var(--line);background:#0A0E1Acc}
+.tog[aria-pressed=true]{color:var(--fg);border-color:var(--fg2)}
+#count{font:600 12px var(--f-mono);color:var(--fg)}
+#hint,#modeNote{font-size:13px;color:var(--mute);margin:0;max-width:46ch}
+#modeNote:empty{display:none}
+#lot{right:max(16px,2vw);bottom:max(48px,calc(5vh + env(safe-area-inset-bottom,0px)));min-height:64px;padding:0 28px;border-radius:999px;background:var(--rosa);color:var(--ink);font:28px/1 var(--f-marq);letter-spacing:.02em;box-shadow:0 10px 30px #ff3d8b44}
+#lot.ready{animation:ready 1s infinite}
+#lot.no{animation:no .5s}
+@keyframes ready{50%{transform:scale(1.07);box-shadow:0 0 0 10px #ff3d8b33,0 10px 40px #ff3d8b99}}
+@keyframes no{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+#nextblock{right:max(16px,2vw);bottom:calc(max(48px,5vh) + 76px)}
+#win{inset:0;display:grid;place-items:center;pointer-events:none;opacity:0;visibility:hidden;z-index:6}
+#win.on{opacity:1;visibility:visible}
+#win div{text-align:center}
+#win h2{margin:0;font:clamp(64px,13vw,170px)/.9 var(--f-marq);color:var(--cream);text-shadow:0 0 30px #ff3d8b,0 6px 0 #ff3d8b}
+#win p{margin:14px 0 0;font:14px var(--f-mono);color:var(--fg)}
+#win p:empty{display:none}
+#win .acts{display:flex;gap:10px;justify-content:center;margin-top:20px;pointer-events:auto}
+#deckview{position:fixed;inset:0;z-index:25;background:#070A13f7;padding:calc(72px + env(safe-area-inset-top,0px)) max(16px,3vw) 30px;overflow-y:auto;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}
+#deckview.on{opacity:1;visibility:visible}
+#deckview header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+#deckview h2{margin:0 auto 0 0;font:34px var(--f-marq);text-transform:uppercase}
+#dnote{color:var(--mute);font-size:13px;margin:0 0 16px;max-width:80ch}
+#dfilters{display:flex;gap:6px;flex-wrap:wrap}
+#dfilters button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);color:var(--fg2);font-size:13px}
+#dfilters button[aria-pressed=true]{border-color:var(--suit);color:var(--fg);box-shadow:inset 0 -3px 0 var(--suit)}
+#dfilters span{font:12px var(--f-mono);opacity:.7}
+#dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
+.dcard{padding:0;border-radius:10px;overflow:hidden;transition:transform .2s}
+.dcard:hover{transform:translateY(-3px)}
+.dcard canvas{width:100%;height:auto;display:block}
+.dcard.called{outline:2px solid var(--utxo);outline-offset:2px}
+#suits{display:flex;gap:6px;margin:4px 0 0}
+#suits i{width:26px;height:6px;border-radius:3px}
+@media (max-width:760px){
+  #caller{left:12px;right:12px;max-width:none;top:calc(56px + env(safe-area-inset-top,0px));bottom:auto;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;background:#070A13d9;border:1px solid var(--line);border-radius:14px;padding:8px 12px}
+  #cname{font-size:24px;margin:0;order:-1} #cnum{font-size:11px} #csub,#cfacts,#crec,#cblock{display:none}
+  #bl{left:12px;right:96px;max-width:none;gap:10px} #bl .row{display:none} #bl .row.cnt{display:flex} #optT{display:inline-flex}
+  #bl.open{right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));background:#070A13f2;border:1px solid var(--line2);border-radius:16px;padding:12px;z-index:9}
+  #bl.open .row{display:flex} #bl.open .opt{display:inline-flex}
+  #hint{display:none} #lot{min-height:58px;font-size:24px;padding:0 20px}
+  #bl .opt{display:none}
+}
+</style>
+<script type="importmap">{"imports":{"three":"../three/build/three.webgpu.js","three/webgpu":"../three/build/three.webgpu.js","three/tsl":"../three/build/three.tsl.js","three/addons/":"../three/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="scene" role="img" aria-label="Una mesa de lotería con tu tabla de 16 obras de Lu Ambriz, la baraja, frijoles y papel picado."></canvas>
+<div id="say" class="sr" aria-live="polite"></div>
+
+<section id="caller" class="ui">
+  <div id="cnum"></div><h2 id="cname"></h2><p id="csub"></p><p id="cfacts"></p><p id="crec"></p><div id="cblock"></div>
+</section>
+
+<section id="bl" class="ui">
+  <div class="row cnt"><button class="tog" id="optT" data-t="opts" aria-expanded="false" aria-controls="bl">Opciones</button><span id="count"></span></div>
+  <div class="row">
+    <div class="seg" role="group" id="modebox" aria-label="Modo"><button data-mode="cantina" data-t="cantina">Cantina</button><button data-mode="bloque" data-t="bloque">Bloques</button></div>
+    <div class="seg" id="speedbox" role="group" aria-label="Velocidad"><button data-speed="slow" data-t="slow">Lento</button><button data-speed="normal" data-t="normal">Normal</button><button data-speed="fast" data-t="fast">Rápido</button></div>
+  </div>
+  <div class="row"><div class="seg" role="group" id="patbox" aria-label="Figura"><button data-pat="linea" data-t="linea">Línea</button><button data-pat="esquinas" data-t="esquinas">Esquinas</button><button data-pat="centro" data-t="centro">Centro</button><button data-pat="llena" data-t="llena">Llena</button></div></div>
+  <div class="row">
+    <button class="tog" id="newt" data-t="newt">Nueva tabla</button>
+    <button class="tog" id="full" data-t="full" aria-pressed="false">Baraja completa (95)</button>
+    <button class="tog opt" id="auto" data-t="auto" aria-pressed="false">Frijol solo</button>
+    <button class="tog opt" id="voice" data-t="voice" aria-pressed="false">Voz</button>
+    <button class="tog" id="deckbtn" data-t="deck">La baraja</button>
+    <button class="tog opt" id="photo" data-t="photo">Foto</button>
+  </div>
+  <p id="hint"></p><p id="modeNote"></p>
+</section>
+
+<button id="lot" class="ui" data-t="lot">¡Lotería!</button>
+<button id="nextblock" class="ui tog" hidden data-t="nextblock">+1 bloque (sim.)</button>
+<div id="win" class="ui"><div><h2>¡LOTERÍA!</h2><p id="winblock"></p><div class="acts"><button class="pbtn primary" id="again">Otra partida</button></div></div></div>
+
+<section class="pstart" id="intro" style="background-image:url(../posters/loteria.webp)">
+  <div class="card"><div class="inner">
+    <p class="eyebrow green" id="iEye">Juega · Lu Ambriz</p>
+    <h1>Lotería<br><em>de bloques</em></h1>
+    <p class="lede" id="iLede"></p>
+    <p class="lede" id="iHow"></p>
+    <div id="suits"><i style="background:var(--utxo)"></i><i style="background:var(--wit)"></i><i style="background:var(--ar)"></i><i style="background:var(--violet)"></i><i style="background:var(--rosa)"></i></div>
+    <blockquote id="iQuote" hidden><p></p><footer></footer></blockquote>
+    <div class="meter" id="meter"></div>
+    <div class="bar" id="bar"><i></i></div>
+    <div class="opts"><button class="pbtn primary" id="go" disabled>…</button></div>
+    <small id="iCredit"></small>
+  </div></div>
+</section>
+
+<section id="deckview" aria-label="La baraja">
+  <header><h2 data-t="deck">La baraja</h2><div id="dfilters"></div><button class="pbtn sm" id="dclose" data-t="close">Cerrar</button></header>
+  <p id="dnote"></p>
+  <div id="dgrid"></div>
+</section>
+
+<script type="module">
+import('./main.js').catch((e) => {
+  const d = document.getElementById('go'); d.textContent = document.documentElement.lang === 'en' ? 'Could not start' : 'No se pudo iniciar'; d.disabled = true;
+  const s = document.createElement('p'); s.className = 'err'; s.textContent = String(e && e.message || e);
+  document.querySelector('#intro .inner').appendChild(s); console.error(e);
+});
+</script>
+</body>
+</html>
