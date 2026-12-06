@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { texture, uv, uniform, vec2, vec3, float, mix, cos, sin, dot, normalView, positionView, positionLocal, time, instancedBufferAttribute, mx_noise_float, pass, screenUV, clamp, smoothstep } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { installDiag, FORCE_WEBGL, startRenderer, hashStr, rng, shuffle, BlockFeed, Sfx, Voice, fmt, esc, dateEs } from '../shared/common.js';
+import { installDiag, FORCE_WEBGL, startRenderer, qualityGuard, hashStr, rng, shuffle, BlockFeed, Sfx, Voice, fmt, esc, dateEs } from '../shared/common.js';
 import { mountBar, onPause, tips as makeTips, openPanel, closePanel, panelOpen, toast as shellToast, getLang, soundOn, motionOff, toSite, siteLive, idLine, proofRows, factsHtml, dispHtml, noteOf, recText, labels, layerOf, store } from '../shared/shell.js';
 import { CW, CH, SUIT, drawFace, drawFoilMask, drawBack, drawProof, drawBoard, drawWood, drawPicado, proofLines, subline, cardTitle } from './cardart.js';
 
@@ -14,7 +14,7 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const S = {
   es: { start: 'Empezar', cantina: 'Cantina', bloque: 'Bloques', slow: 'Lento', normal: 'Normal', fast: 'Rápido', voice: 'Voz del cantor', auto: 'Frijol solo',
     linea: 'Línea', esquinas: 'Esquinas', centro: 'Centro', llena: 'Llena', newt: 'Nueva tabla', opts: 'Opciones', deck: 'La baraja', photo: 'Foto', lot: '¡Lotería!', nextblock: '+1 bloque (simulado)',
-    notyet: 'Esa carta no ha salido. Doble clic para ver su prueba.', almost: '¡Todavía no!', win: '¡LOTERÍA!', again: 'Otra partida', called: 'cantadas', wonAt: 'Ganada en el bloque ',
+    notyet: 'Esa carta no ha salido. Doble clic para ver su prueba.', notyetTouch: 'Esa carta no ha salido. Mantén el dedo encima para ver su prueba.', waitBlock: 'Esperando el siguiente bloque de Bitcoin…', almost: '¡Todavía no!', win: '¡LOTERÍA!', again: 'Otra partida', called: 'cantadas', wonAt: 'Ganada en el bloque ',
     live: 'Bloque', sim: 'simulado', conn: 'Conectando', blockNote: 'Cada bloque nuevo de Bitcoin canta la siguiente carta, en un orden sacado del hash de un bloque: quien juegue ahora ve la misma partida.',
     simNote: 'Sin conexión a la red: los bloques son una simulación, marcada como tal.',
     full: 'Baraja completa (95)', close: 'Cerrar', all: 'Todas', hint: 'Clic en tu tabla para poner frijol · doble clic para ver la prueba · teclado: flechas, Enter y espacio',
@@ -30,7 +30,7 @@ const S = {
       ['¡Lotería!', 'Completa la figura elegida (línea, esquinas, centro o llena) y pulsa ¡Lotería! o la barra espaciadora.']] },
   en: { start: 'Start', cantina: 'Cantina', bloque: 'Blocks', slow: 'Slow', normal: 'Normal', fast: 'Fast', voice: "Cantor's voice", auto: 'Auto beans',
     linea: 'Line', esquinas: 'Corners', centro: 'Centre', llena: 'Full', newt: 'New tabla', opts: 'Options', deck: 'The deck', photo: 'Photo', lot: '¡Lotería!', nextblock: '+1 block (simulated)',
-    notyet: 'That card hasn’t been called. Double-click to see its proof.', almost: 'Not yet!', win: '¡LOTERÍA!', again: 'Play again', called: 'called', wonAt: 'Won in block ',
+    notyet: 'That card hasn’t been called. Double-click to see its proof.', notyetTouch: 'That card hasn’t been called. Press and hold it to see its proof.', waitBlock: 'Waiting for the next Bitcoin block…', almost: 'Not yet!', win: '¡LOTERÍA!', again: 'Play again', called: 'called', wonAt: 'Won in block ',
     live: 'Block', sim: 'simulated', conn: 'Connecting', blockNote: 'Each new Bitcoin block calls the next card, in an order drawn from a block hash: everyone playing now sees the same game.',
     simNote: 'No network connection: blocks are a simulation, labelled as one.',
     full: 'Full deck (95)', close: 'Close', all: 'All', hint: 'Click your tabla to place a bean · double-click to see the proof · keyboard: arrows, Enter and space',
@@ -180,17 +180,21 @@ const yaw = (a) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 
 const tweens = [];
 const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 function tween(dur, fn, delay = 0) {
-  return new Promise((res) => tweens.push({ t0: performance.now() + delay, dur: dur * (REDUCED ? 0.5 : 1), fn, res }));
+  return new Promise((res) => tweens.push({ t0: performance.now() + delay, dur: dur * (STILL ? 0.6 : 1), fn, res }));
 }
 function moveCard(cd, to, dur = 0.7, { lift = 0.18, delay = 0, q, s = 1 } = {}) {
+  const tok = (cd.anim = (cd.anim || 0) + 1);   // a newer move of the same card wins; this one stops
   const p0 = cd.g.position.clone(), q0 = cd.g.quaternion.clone(), s0 = cd.g.scale.x;
-  const p1 = to.clone(), q1 = q || q0.clone();
+  const p1 = to.clone(), q1 = q ? q.clone() : q0.clone();
+  cd.target = { p: p1.clone(), q: q1.clone(), s };
   const mid = p0.clone().lerp(p1, 0.5); mid.y = Math.max(p0.y, p1.y) + lift;
   return tween(dur, (k) => {
+    if (cd.anim !== tok) return;
     const e = ease(k), a = p0.clone().lerp(mid, e), b = mid.clone().lerp(p1, e);
     cd.g.position.copy(a.lerp(b, e)); cd.g.quaternion.slerpQuaternions(q0, q1, e); cd.g.scale.setScalar(s0 + (s - s0) * e);
-  }, delay * 1000);
+  }, delay * 1000).then(() => cd.anim === tok);
 }
+function cardTween(cd, dur, fn) { const tok = (cd.anim = (cd.anim || 0) + 1); return tween(dur, (k) => { if (cd.anim === tok) fn(k); }).then(() => cd.anim === tok); }
 
 // ------------------------------------------------------------ layout (wide vs tall screens)
 const L = {};
@@ -327,10 +331,13 @@ let tabla3d = [], pile3d = [], shown = null, callTimer = null, busy = false, par
 function seedOrder(seedStr) {
   const r = rng(hashStr(seedStr));
   const all = shuffle([...deck.keys()], r);
-  return st.full ? all : all.slice(0, 54);
+  return st.full && st.mode === 'cantina' ? all : all.slice(0, 54);
 }
+let partidaSeq = 0;
 async function newPartida({ seed = null, already = 0, blockH = null } = {}) {
-  clearTimeout(callTimer); busy = false;
+  const my = ++partidaSeq;
+  if (inspected || panelOpen()) { inspected = null; inspectRestore = null; if (panelOpen()) closePanel(); }
+  clearTimeout(callTimer); busy = false; blockQ.length = 0;
   for (const c of [...tabla3d, ...pile3d]) c && c.dispose();
   if (shown) { shown.dispose(); shown = null; }
   tabla3d = []; pile3d = [];
@@ -351,9 +358,10 @@ async function newPartida({ seed = null, already = 0, blockH = null } = {}) {
     cd.g.position.set(L.deck.x, stack.userData.top + 0.002, L.deck.z); cd.g.quaternion.copy(Q_DOWN);
     tabla3d.push(cd); cd.slot = i;
     const to = slotPos(i);
-    moveCard(cd, to, 0.55, { lift: 0.12, delay: i * 0.05, q: Q_DOWN }).then(() => tween(0.42, (k) => { cd.g.quaternion.slerpQuaternions(Q_DOWN, Q_UP, ease(k)); cd.g.position.y = to.y + Math.sin(k * Math.PI) * 0.05; }).then(() => sfx.flip(0.4)));
+    moveCard(cd, to, 0.55, { lift: 0.12, delay: i * 0.05, q: Q_DOWN }).then((ok) => ok && cardTween(cd, 0.42, (k) => { cd.g.quaternion.slerpQuaternions(Q_DOWN, Q_UP, ease(k)); cd.g.position.y = to.y + Math.sin(k * Math.PI) * 0.05; }).then((done) => { if (done) { cd.g.position.copy(to); cd.g.quaternion.copy(Q_UP); sfx.flip(0.4); } }));
   }
   await new Promise((res) => setTimeout(res, 16 * 50 + 1100));
+  if (my !== partidaSeq) return;
   // block mode: catch up the cards that were already called before you arrived
   if (already > 0) {
     for (let i = 0; i < already && game.pos < game.order.length; i++) {
@@ -371,13 +379,14 @@ async function newPartida({ seed = null, already = 0, blockH = null } = {}) {
 function interval() { return { slow: 9000, normal: 6200, fast: 3600 }[st.speed] || 6200; }
 let away = false;   // the site has hidden this room
 function scheduleNext(ms) { clearTimeout(callTimer); if (st.mode === 'cantina' && started && !game.won && !paused && !away) callTimer = setTimeout(() => callNext(), ms); }
-onPause((on) => { away = on; if (on) { clearTimeout(callTimer); sfx.on = false; voice.on = false; try { speechSynthesis.cancel(); } catch (e) { /* ignore */ } } else { sfx.on = st.sound; voice.on = st.voice; scheduleNext(1500); } });
+onPause((on) => { away = on; if (on) { clearTimeout(callTimer); sfx.on = false; voice.on = false; try { speechSynthesis.cancel(); } catch (e) { /* ignore */ } renderer.setAnimationLoop(null); } else { sfx.on = st.sound; voice.on = st.voice; last = performance.now(); renderer.setAnimationLoop(frame); scheduleNext(1500); drainCalls(); } });
 
 async function callNext(blockH = null) {
   if (!game || busy || game.won) return;
   if (blockH == null && st.mode === 'cantina' && tipsBox.isOpen()) { scheduleNext(900); return; }   // wait while the tips are open
   if (game.pos >= game.order.length) { if (st.mode === 'cantina') { toast(t('ranout')); } return; }
   busy = true;
+  const g = game;
   const idx = game.order[game.pos++];
   game.called.add(idx); game.history.push({ idx, block: blockH });
   setStack(game.order.length - game.pos);
@@ -389,19 +398,22 @@ async function callNext(blockH = null) {
   const qBack = pose.q.clone().multiply(Q_FLIP);
   sfx.flip();
   await moveCard(cd, pose.p, 0.62, { lift: 0.25, q: qBack, s: pose.s * 0.92 });
+  if (game !== g) return;
   sfx.flip(0.8);
-  await tween(0.46, (k) => { const e = ease(k); cd.g.quaternion.slerpQuaternions(qBack, pose.q, e); cd.g.scale.setScalar(pose.s * (0.92 + 0.08 * e + Math.sin(k * Math.PI) * 0.05)); });
+  await cardTween(cd, 0.46, (k) => { const e = ease(k); cd.g.quaternion.slerpQuaternions(qBack, pose.q, e); cd.g.scale.setScalar(pose.s * (0.92 + 0.08 * e + Math.sin(k * Math.PI) * 0.05)); });
+  if (game !== g) return;
   cd.faceMat.userData.glow.value = 0.9;
   sfx.chord([523.25, 659.25]);
   const c = deck[idx];
   setCaller(c, blockH);
   const slot = game.tabla.indexOf(idx);
-  if (slot >= 0) { const tc = tabla3d[slot]; if (tc) pulse(tc); if (st.auto) setTimeout(() => markSlot(slot), 900); }
+  if (slot >= 0) { const tc = tabla3d[slot]; if (tc) pulse(tc); if (st.auto) setTimeout(() => { if (game === g) markSlot(slot); }, 900); }
   busy = false;
   const said = voice.say(S[st.lang].speech(c.n, cardTitle(c, st.lang)[0]), st.lang);
   if (st.mode === 'cantina') {
     const t0 = performance.now();
     await Promise.race([said, new Promise((r) => setTimeout(r, 15000))]);
+    if (game !== g) return;
     const el = performance.now() - t0;
     scheduleNext(Math.max(900, interval() - el));
   }
@@ -437,12 +449,12 @@ function landBean(i, slot, instant) {
 function markSlot(slot) {
   if (!game || game.marks.has(slot)) return;
   const idx = game.tabla[slot];
-  if (!game.called.has(idx)) { const cd = tabla3d[slot]; shake(cd); toast(t('notyet')); return; }
+  if (!game.called.has(idx)) { const cd = tabla3d[slot]; if (cd !== inspected) shake(cd); toast(t(TOUCH ? 'notyetTouch' : 'notyet')); return; }
   game.marks.add(slot);
   const i = beanState.findIndex((b) => !b.used);
   if (i >= 0) landBean(i, slot).then(checkReady);
 }
-function shake(cd) { if (!cd) return; const p = cd.g.position.clone(); tween(0.35, (k) => { cd.g.position.x = p.x + Math.sin(k * Math.PI * 6) * 0.006 * (1 - k); }); }
+function shake(cd) { if (!cd || cd.shaking) return; cd.shaking = true; const p = cd.g.position.clone(); tween(0.35, (k) => { cd.g.position.x = p.x + Math.sin(k * Math.PI * 6) * 0.006 * (1 - k); }).then(() => { cd.shaking = false; }); }
 function winningLines() { return PATTERNS[st.pattern].filter((ln) => ln.every((s) => game.marks.has(s))); }
 function checkReady() { const ok = game && !game.won && winningLines().length > 0; $('#lot').classList.toggle('ready', ok && st.help); return ok; }
 async function claim() {
@@ -497,10 +509,15 @@ const feed = new BlockFeed({
     if (b.first || !game || game.blockP == null) return setupBlockPartida(b);
     const P = Math.floor(b.height / 54);
     if (P !== game.blockP) return setupBlockPartida(b);
-    await callNext(b.height);
+    blockQ.push(b.height); drainCalls();
   },
 });
 let blockStatus = 'off', lastBlock = null, lastDetails = null;
+const blockQ = []; let draining = false;
+async function drainCalls() {
+  if (draining) return; draining = true;
+  try { while (blockQ.length && st.mode === 'bloque' && game && !game.won && !paused && !away && started) { await callNext(blockQ.shift()); } } finally { draining = false; }
+}
 async function setupBlockPartida(b) {
   const P = Math.floor(b.height / 54), H0 = P * 54;
   const h0hash = (await feed.hashAt(H0)) || feed.fakeHash(H0);
@@ -562,7 +579,7 @@ function syncControls() {
   for (const b of document.querySelectorAll('[data-speed]')) b.setAttribute('aria-pressed', String(b.dataset.speed === st.speed));
   for (const b of document.querySelectorAll('[data-pat]')) b.setAttribute('aria-pressed', String(b.dataset.pat === st.pattern));
   $('#voice').setAttribute('aria-pressed', String(st.voice)); $('#auto').setAttribute('aria-pressed', String(st.auto));
-  $('#full').setAttribute('aria-pressed', String(st.full));
+  $('#full').setAttribute('aria-pressed', String(st.full && st.mode === 'cantina')); $('#full').disabled = st.mode === 'bloque';
   $('#speedbox').hidden = st.mode !== 'cantina';
   $('#voice').hidden = !voice.available();
   applyLang();
@@ -622,43 +639,68 @@ function pick(ev) {
 }
 canvas.addEventListener('pointermove', (e) => { if (!started) return; const c = pick(e); if (c !== hover) { if (hover && hover.slot != null && hover !== inspected) hover.faceMat.userData.glow.value = 0; hover = c; if (c && c.slot != null && !game.marks.has(c.slot)) c.faceMat.userData.glow.value = 0.25; canvas.style.cursor = c ? 'pointer' : 'default'; } });
 let clickT = null;
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+let pressT = null, pressed = false, pressAt = null;
+canvas.addEventListener('pointerdown', (e) => {   // touch: press and hold a card to see its proof
+  if (!started || e.pointerType !== 'touch') return;
+  pressed = false; pressAt = [e.clientX, e.clientY]; clearTimeout(pressT);
+  pressT = setTimeout(() => { const c = pick(e); if (c && c !== inspected) { pressed = true; clearTimeout(clickT); inspect(c); } }, 480);
+});
+canvas.addEventListener('pointermove', (e) => { if (pressAt && Math.hypot(e.clientX - pressAt[0], e.clientY - pressAt[1]) > 12) { clearTimeout(pressT); pressAt = null; } });
+for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, () => { clearTimeout(pressT); pressAt = null; });
+canvas.addEventListener('contextmenu', (e) => { if (started && TOUCH) e.preventDefault(); });
 canvas.addEventListener('click', (e) => {
-  if (!started) return; const c = pick(e); if (!c) return;
+  if (!started) return;
+  if (pressed) { pressed = false; return; }   // the long press already opened the proof
+  const c = pick(e);
   clearTimeout(clickT);
+  if (inspected && (!c || c === inspected)) { clickT = setTimeout(() => closeInspect(), 230); return; }   // a click on the open card or the table closes it
+  if (!c) return;
   clickT = setTimeout(() => { if (c.slot != null) markSlot(c.slot); else inspect(c); }, 230);
 });
-canvas.addEventListener('dblclick', (e) => { if (!started) return; clearTimeout(clickT); const c = pick(e); if (c) inspect(c); });
+canvas.addEventListener('dblclick', (e) => { if (!started) return; clearTimeout(clickT); const c = pick(e); if (c && c !== inspected) inspect(c); });
 
 // inspect: the card lifts and turns over to show its proof
 let inspected = null, inspectRestore = null;
+function homeOf(cd) {
+  if (cd.slot != null && tabla3d[cd.slot] === cd) return { p: slotPos(cd.slot), q: Q_UP.clone(), s: 1 };
+  if (cd === shown) { const ps = showPose(); return { p: ps.p, q: ps.q, s: ps.s }; }
+  return cd.target ? { p: cd.target.p.clone(), q: cd.target.q.clone(), s: cd.target.s } : { p: cd.g.position.clone(), q: cd.g.quaternion.clone(), s: cd.g.scale.x };
+}
+function inspectPose() {   // in front of the camera, centred in the part of the screen the proof panel leaves free
+  camera.updateMatrixWorld();
+  const D = 0.62, vf = THREE.MathUtils.degToRad(camera.fov) / 2;
+  const side = innerWidth > 760 ? Math.min(520, innerWidth) : 0, sheet = innerWidth > 760 ? 0 : Math.min(innerHeight * 0.78, 720);
+  const visW = innerWidth - side, visH = innerHeight - sheet - 60;
+  const hp = Math.max(120, Math.min(0.8 * visH, 0.8 * visW * (CARD_H / CARD_W), 0.62 * innerHeight));
+  const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(visW / innerWidth - 1, 1 - (60 + visH / 2) / innerHeight * 2), camera);
+  return { p: r.ray.origin.clone().addScaledVector(r.ray.direction, D), q: camera.quaternion.clone().multiply(Q_FLIP), s: (2 * Math.tan(vf) * D * (hp / innerHeight)) / CARD_H };
+}
+function sendHome() {   // the open card goes back to its place, then shows its back again
+  const cd = inspected, r = inspectRestore; inspected = null; inspectRestore = null;
+  if (!cd || !r) return;
+  moveCard(cd, r.p, 0.45, { lift: 0.08, q: r.q, s: r.s }).then((ok) => { if (ok && inspected !== cd) cd.proof(false); });
+}
 async function inspect(cd) {
-  if (inspected) await closeInspect();
+  if (!cd || !cd.g || !cd.g.parent || inspected === cd) return;
+  if (inspected) sendHome();
   const c = cd.c || deck[cd.idx];
+  inspected = cd; inspectRestore = homeOf(cd);
   fillPanel(c);
   if (cd.g) {
-    inspected = cd; const p0 = cd.g.position.clone(), q0 = cd.g.quaternion.clone(), s0 = cd.g.scale.x;
-    inspectRestore = { p0, q0, s0 };
     cd.proof(true);
     paused = true; clearTimeout(callTimer);
-    camera.updateMatrixWorld();
-    const D = 0.62, vf = THREE.MathUtils.degToRad(camera.fov) / 2;
-    const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(L.tall ? 0 : -0.2, L.tall ? 0.12 : 0.02), camera);
-    const p = r.ray.origin.clone().addScaledVector(r.ray.direction, D);
-    const s = (2 * Math.tan(vf) * D * (L.tall ? 0.42 : 0.62)) / CARD_H;
+    const ip = inspectPose();
     if (cd.slot != null) cd.faceMat.userData.glow.value = 0;
-    await moveCard(cd, p, 0.5, { lift: 0.1, q: camera.quaternion.clone().multiply(Q_FLIP), s });
+    await moveCard(cd, ip.p, 0.5, { lift: 0.1, q: ip.q, s: ip.s });
   }
 }
-async function closeInspect() { if (panelOpen()) closePanel(); else await afterPanelClose(); }
+function closeInspect() { if (panelOpen()) closePanel(); else afterPanelClose(); }
 let panelCard = null;
-async function afterPanelClose() {
+function afterPanelClose() {
   panelCard = null;
-  if (paused && !$('#deckview').classList.contains('on')) { paused = false; scheduleNext(1500); }
-  if (!inspected) return;
-  const cd = inspected; inspected = null;
-  const r = inspectRestore;
-  await moveCard(cd, r.p0, 0.45, { lift: 0.08, q: r.q0, s: r.s0 });
-  cd.proof(false);
+  sendHome();
+  if (paused && !$('#deckview').classList.contains('on')) { paused = false; scheduleNext(1500); drainCalls(); }
 }
 function fillPanel(c) {
   const live = siteLive(), tip = (live && live.tip) || (lastBlock && blockStatus === 'live' ? lastBlock.height : null);
@@ -707,17 +749,18 @@ function buildDeckView() {
     const b = document.createElement('button'); b.className = 'dcard'; b.setAttribute('aria-label', `N.º ${c.n} ${cardTitle(c, st.lang)[0]}`);
     b.appendChild(drawFace(c, imgs[c.n - 1] || new Image(), 192, 269, st.lang));
     if (game && game.called.has(c.n - 1)) b.classList.add('called');
-    b.onclick = () => { fillPanel(c); };
+    b.onclick = () => { if (inspected) sendHome(); fillPanel(c); };
     grid.appendChild(b);
   }
 }
 $('#dfilters').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; deckFilter = b.dataset.f; buildDeckView(); });
 function openDeck() { buildDeckView(); $('#deckview').classList.add('on'); paused = true; clearTimeout(callTimer); }
-function closeDeck() { if (!$('#deckview').classList.contains('on')) return; $('#deckview').classList.remove('on'); if (!inspected) { paused = false; scheduleNext(1500); } }
+function closeDeck() { if (!$('#deckview').classList.contains('on')) return; $('#deckview').classList.remove('on'); if (!inspected && !panelOpen()) { paused = false; scheduleNext(1500); drainCalls(); } }
 $('#dclose').onclick = closeDeck;
 
 // ------------------------------------------------------------ frame loop
 let last = performance.now();
+const quality = qualityGuard(renderer);
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   for (let i = tweens.length - 1; i >= 0; i--) {
@@ -732,11 +775,21 @@ function frame(now) {
     camera.lookAt(L.target);
   }
   spot.intensity = 13 + Math.sin(now / 1000 * 7.3) * 0.18 + Math.sin(now / 1000 * 2.1) * 0.25;
+  if (started) quality(now);
   post.render();
 }
 const mouse = new THREE.Vector2();
 addEventListener('pointermove', (e) => { mouse.set(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5); });
-addEventListener('resize', () => { layout(); if (game) tabla3d.forEach((cd, i) => cd.g.position.copy(slotPos(i))); });
+addEventListener('resize', () => {
+  const pile0 = L.pile ? L.pile.clone() : null;
+  layout();
+  if (!game) return;
+  const snap = (cd, p, q, s) => { cd.anim = (cd.anim || 0) + 1; cd.g.position.copy(p); cd.g.quaternion.copy(q); cd.g.scale.setScalar(s); cd.target = { p: p.clone(), q: q.clone(), s }; };
+  tabla3d.forEach((cd, i) => { if (cd && cd !== inspected) snap(cd, slotPos(i), Q_UP, 1); });
+  if (pile0) { const d = L.pile.clone().sub(pile0); pile3d.forEach((cd) => { if (cd !== inspected) { cd.g.position.add(d); if (cd.target) cd.target.p.add(d); } }); }
+  if (shown && shown !== inspected) { const ps = showPose(); snap(shown, ps.p, ps.q, ps.s); }
+  if (inspected) { const ip = inspectPose(); snap(inspected, ip.p, ip.q, ip.s); inspectRestore = homeOf(inspected); }
+});
 
 layout();
 homeBeans();
@@ -756,4 +809,4 @@ feed.start();
 renderer.setAnimationLoop(frame);
 document.body.classList.add('ready');
 $('#go').disabled = false; $('#go').textContent = t('start');
-window.__lu = { lang: () => st.lang, deck, project: (v) => { const p = v.clone().project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, beans: () => beanState, beanMesh: beans, game: () => game, callNext, claim, newPartida, markSlot, inspect, tabla: () => tabla3d, stop: () => renderer.setAnimationLoop(null), frame: () => frame(performance.now()) };
+window.__lu = { lang: () => st.lang, deck, project: (v) => { const p = v.clone().project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, beans: () => beanState, beanMesh: beans, game: () => game, callNext, claim, newPartida, markSlot, inspect, closeInspect, tabla: () => tabla3d, pile: () => pile3d, shownCard: () => shown, slotPos, Q_UP, state: () => ({ inspected: inspected ? inspected.idx : null, paused, busy, away, blockQ: blockQ.length, panel: panelOpen(), mode: st.mode, started }), proofOn: (cd) => cd.back.material !== backMat, feed: () => feed, stop: () => renderer.setAnimationLoop(null), frame: () => frame(performance.now()) };

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, uniform, uniformArray, vec2, vec3, vec4, float, int, mix, sin, cos, exp, log, atan, dot, cross, normalize, length, clamp, smoothstep, time, uv, hash, vertexIndex, instanceIndex, instancedBufferAttribute, positionLocal, positionWorld, pass, screenUV, max as tmax, min as tmin, mx_noise_float, texture } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { installDiag, FORCE_WEBGL, startRenderer, BlockFeed, Sfx, fmt, esc, dateEs } from '../shared/common.js';
+import { installDiag, FORCE_WEBGL, startRenderer, qualityGuard, BlockFeed, Sfx, fmt, esc, dateEs } from '../shared/common.js';
 import { mountBar, onPause, tips as makeTips, openPanel, closePanel, panelOpen, toast as shellToast, getLang, soundOn, motionOff, toSite, siteLive, idLine, proofRows, factsHtml, dispHtml, noteOf, recText, layerOf, title as wtitle, store } from '../shared/shell.js';
 
 const diag = installDiag();
@@ -210,13 +210,14 @@ const dA = new Uint16Array(nDust * 2), dC = new Uint8Array(nDust * 4);
   }
 }
 const dustGeo = new THREE.BufferGeometry();
-dustGeo.setAttribute('a', new THREE.BufferAttribute(dA, 2, true));
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dA, 2, true));   // each star's place inside its work (0–1), not a 3D position
 dustGeo.setAttribute('c', new THREE.BufferAttribute(dC, 4, true));
 dustGeo.setDrawRange(0, nDust);
-// no position attribute: positions come from the work's patch; the draw range sets the count
+dustGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), R * 1.1);   // positions are made in the shader
+// the vertex shader turns that place into a point on the sky, using the work's patch
 const dustMat = new THREE.PointsNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
 {
-  const a = attribute('a', 'vec2'), c = attribute('c', 'vec4');
+  const a = attribute('position', 'vec2'), c = attribute('c', 'vec4');
   const wi = int(c.w.mul(255).add(0.5));
   dustMat.positionNode = patchNode(a, wi);
   const tw = sin(time.mul(hash(vertexIndex).mul(2).add(0.6)).add(hash(vertexIndex.add(7)).mul(6.28))).mul(0.25).add(0.85);
@@ -497,9 +498,9 @@ function buildIntro() {
   }
   const g = new THREE.BufferGeometry();
   g.setDrawRange(0, n);
-  g.setAttribute('a', new THREE.BufferAttribute(A, 2, true)); g.setAttribute('c', new THREE.BufferAttribute(C, 4, true));
+  g.setAttribute('position', new THREE.BufferAttribute(A, 2, true)); g.setAttribute('c', new THREE.BufferAttribute(C, 4, true)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), R * 1.1);
   const m = new THREE.PointsNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-  const a = attribute('a', 'vec2'), col = attribute('c', 'vec4');
+  const a = attribute('position', 'vec2'), col = attribute('c', 'vec4');
   const h = col.w, h2 = hash(vertexIndex);
   const tgt = (uvn) => uIn.c.add(uIn.r.mul(uvn.x.sub(0.5).mul(2 * IN.half))).add(uIn.u.mul(float(0.5).sub(uvn.y).mul(2 * IN.half)));
   const cell = a.mul(42).floor().add(0.5).div(42);
@@ -548,10 +549,11 @@ canvas.addEventListener('pointermove', (e) => {
     look.ty = drag.yaw - dx * s; look.tp = THREE.MathUtils.clamp(drag.pitch + dy * s, -0.05, 1.5); }
   hoverAt(e.clientX, e.clientY);
 });
-canvas.addEventListener('pointerup', (e) => { const d = drag; drag = null; if (d && d.moved < 6 && ready) clickAt(e.clientX, e.clientY); });
+canvas.addEventListener('pointerup', (e) => { const d = drag; drag = null; if (d && d.moved < 6 && ready && !pinch) clickAt(e.clientX, e.clientY); });
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); look.tf = THREE.MathUtils.clamp(look.tf * Math.exp(e.deltaY * 0.0012), 8, 85); }, { passive: false });
 let pinch = null;
-canvas.addEventListener('touchmove', (e) => { if (e.touches.length === 2) { const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); if (pinch) look.tf = THREE.MathUtils.clamp(look.tf * (pinch / d), 8, 85); pinch = d; } }, { passive: true });
+canvas.addEventListener('touchmove', (e) => { if (e.touches.length === 2) { drag = null; const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); if (pinch) look.tf = THREE.MathUtils.clamp(look.tf * (pinch / d), 8, 85); pinch = d; } }, { passive: true });
+canvas.addEventListener('pointerleave', () => { $('#htip').classList.remove('on'); hovered = null; if (!selected) hl.value = -1; });
 canvas.addEventListener('touchend', () => { pinch = null; });
 
 // ------------------------------------------------------------ picking: which work, which pixel
@@ -586,8 +588,8 @@ function houseAt(cx, cy) {
 let hovered = null;
 function hoverAt(cx, cy) {
   if (!ready || drag) return;
-  let h = workAt(cx, cy), house = false; const tip = $('#htip');
-  if (!h) { const hw = houseAt(cx, cy); if (hw) { h = { w: hw, uv: null }; house = true; } }
+  const hw = houseAt(cx, cy), house = !!hw; const tip = $('#htip');
+  const h = hw ? { w: hw, uv: null } : workAt(cx, cy);
   hovered = h ? h.w : null; hl.value = h ? h.w.i : selected ? selected.i : -1;
   if (!h) { tip.classList.remove('on'); canvas.style.cursor = 'grab'; return; }
   canvas.style.cursor = 'pointer';
@@ -617,7 +619,7 @@ function chime(w) {
 
 // ------------------------------------------------------------ select, the proof panel, bring down (assemble)
 let selected = null, lastBlockH = null;
-function clickAt(cx, cy) { const h = workAt(cx, cy); if (h) { select(h.w, true); return; } const hw = houseAt(cx, cy); if (hw) select(hw, true); }
+function clickAt(cx, cy) { const hw = houseAt(cx, cy); if (hw) { select(hw, true); return; } const h = workAt(cx, cy); if (h) select(h.w, true); }   // a house stands in front of the sky
 function select(w, aim) {
   if (assembled && assembled.w !== w) unbring();
   selected = w; hl.value = w.i;
@@ -743,8 +745,8 @@ const feed = new BlockFeed({ anchor: META.anchor, simEvery: 55000,
 
 // ------------------------------------------------------------ tweens, captions, intro choreography
 const tweens = [], sleeps = new Set();
-function tween(dur, fn) { return new Promise((res) => tweens.push({ t0: performance.now(), dur: dur * 1000 * (STILL ? 0.4 : 1), fn, res })); }
-const sleep = (ms) => new Promise((r) => { const done = () => { sleeps.delete(done); clearTimeout(id); r(); }; const id = setTimeout(done, STILL ? ms * 0.4 : ms); sleeps.add(done); });
+function tween(dur, fn) { if (skipping && introRunning) { fn(1); return Promise.resolve(); } return new Promise((res) => tweens.push({ t0: performance.now(), dur: dur * 1000 * (STILL ? 0.4 : 1), fn, res })); }
+const sleep = (ms) => (skipping ? Promise.resolve() : new Promise((r) => { const done = () => { sleeps.delete(done); clearTimeout(id); r(); }; const id = setTimeout(done, STILL ? ms * 0.4 : ms); sleeps.add(done); }));
 function toastN(msg) { shellToast(msg); }
 function caption(a, b, big) { const c = $('#cap'); $('#capA').textContent = a || ''; $('#capB').textContent = b || ''; $('#capA').classList.toggle('big', !!big); c.classList.remove('on'); if (a) { void c.offsetWidth; c.classList.add('on'); } }
 let ready = false, skipping = false, introRunning = false;
@@ -778,7 +780,7 @@ async function runIntro() {
   finishIntro();
 }
 function finishIntro() {
-  disposeIntro(); caption(''); introRunning = false; ready = true; document.body.classList.remove('intro');
+  disposeIntro(); caption(''); introRunning = false; skipping = false; ready = true; document.body.classList.remove('intro');
   aimAt(dirAltAz(31 * D2R, 0), 72);
   if (!seen) { seen = true; store.set('lu-noche-seen', '1'); }
   setTimeout(() => { tipsBox.maybe(); if (DEEP && BY[DEEP]) select(BY[DEEP], true); }, 500);
@@ -887,6 +889,7 @@ topbar.el.addEventListener('render', () => setChip(chipA, chipB));
 
 // ------------------------------------------------------------ frame loop
 let last = performance.now();
+const quality = qualityGuard(renderer, (pr) => { uDpr.value = pr; });
 const SPEED = { pause: 0, slow: (2 * Math.PI) / 1800, fast: (2 * Math.PI) / 60 };
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -895,6 +898,7 @@ function frame(now) {
   skyGroup.quaternion.copy(skyQ(theta)); movePlanets();
   applyLook(dt);
   updateLabels();
+  if (ready) quality(now);
   if (!PROBE) post.render();
 }
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
@@ -912,4 +916,4 @@ $('#go').onclick = async () => {
   $('#landing').classList.add('gone');
   if (seen || (DEEP && BY[DEEP])) await straightToSky(); else await runIntro();
 };
-window.__lu = { scr: (w) => { const v = toWorld(w.c, theta).multiplyScalar(R).add(camera.position).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z]; }, W, BY, HOUSES, select, bring, unbring, runIntro, straightToSky, skip: () => $('#skip').click(), stop: () => renderer.setAnimationLoop(null), frame: () => frame(performance.now()), look, aimAt, aimTo, toWorld: (w) => toWorld(w.c, theta), shootingStar, houseAt, workAt, lang: () => st.lang, state: () => ({ ready, theta, nDust, NS, WINS, intro: introRunning, LITE }) };
+window.__lu = { clickAt, houseAt, proj: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z]; }, opacity: (k) => opOf(BY[k]), panelTitle: () => { const h = document.querySelector('.ppanel.on h2'); return h ? h.textContent : null; }, assembled: () => !!assembled, selected: () => selected && selected.k, scr: (w) => { const v = toWorld(w.c, theta).multiplyScalar(R).add(camera.position).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z]; }, W, BY, HOUSES, select, bring, unbring, runIntro, straightToSky, skip: () => $('#skip').click(), stop: () => renderer.setAnimationLoop(null), frame: () => frame(performance.now()), look, aimAt, aimTo, toWorld: (w) => toWorld(w.c, theta), shootingStar, houseAt, workAt, lang: () => st.lang, state: () => ({ ready, theta, nDust, NS, WINS, intro: introRunning, LITE }) };

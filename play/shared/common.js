@@ -21,7 +21,9 @@ export function installDiag() {
 }
 
 // ---------- WebGPU first; WebGL 2 when asked (?webgl) or after the GPU device was lost once in this visit
-export const FORCE_WEBGL = /[?&]webgl\b/.test(location.search) || (() => { try { return sessionStorage.getItem('lu-webgl') === '1'; } catch (e) { return false; } })();
+const UA = navigator.userAgent;
+const CHROMIUM = /Chrome\/|Chromium\//.test(UA) && !/Firefox\/|FxiOS|CriOS|EdgiOS/.test(UA);   // WebGPU here is mature; Safari, iOS browsers and Firefox get WebGL 2
+export const FORCE_WEBGL = /[?&]webgl\b/.test(location.search) || (!CHROMIUM && !/[?&]webgpu\b/.test(location.search)) || (() => { try { return sessionStorage.getItem('lu-webgl') === '1'; } catch (e) { return false; } })();
 function toWebGL() {
   try { sessionStorage.setItem('lu-webgl', '1'); } catch (e) { /* ignore */ }
   window.__luLeaving = true;
@@ -30,6 +32,22 @@ function toWebGL() {
 export async function startRenderer(renderer) {
   renderer.onDeviceLost = (info) => { console.warn('GPU device lost', info && info.message); if (!FORCE_WEBGL) toWebGL(); };
   try { await renderer.init(); } catch (e) { if (FORCE_WEBGL) throw e; toWebGL(); await new Promise(() => {}); }
+}
+
+// ---------- frame rate guard: on a slow GPU, draw at a lower pixel ratio (measured after a warm-up, at most twice)
+export function qualityGuard(renderer, onChange) {
+  let t0 = 0, n = 0, steps = 0, done = false, warm = 0;
+  return (now) => {
+    if (done || document.hidden) { t0 = 0; return; }
+    if (!warm) { warm = now; return; }
+    if (now - warm < 1500) return;
+    if (!t0) { t0 = now; n = 0; return; }
+    n++;
+    if (now - t0 < 2500) return;
+    const fps = (n * 1000) / (now - t0), pr = renderer.getPixelRatio();
+    if (fps < 30 && pr > 1) { const next = pr > 1.5 ? 1.5 : 1; renderer.setPixelRatio(next); if (onChange) onChange(next); steps++; t0 = 0; warm = now; if (next <= 1 || steps >= 2) done = true; }
+    else done = true;
+  };
 }
 
 // ---------- deterministic randomness
