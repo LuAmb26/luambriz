@@ -8,7 +8,7 @@ export function installDiag() {
   document.body.appendChild(box);
   const DEBUG = /[?&]debug\b/.test(location.search);
   const show = (msg) => {
-    console.error(msg);
+    console.error(msg); window.__luErrors = (window.__luErrors || 0) + 1; window.__luLastError = String(msg).slice(0, 300);
     if (window.__luLeaving || !DEBUG) return;   // the box only with ?debug; visitors see the console only
     box.textContent = String(msg).slice(0, 400);
     box.classList.add('on');
@@ -23,6 +23,9 @@ export function installDiag() {
 // ---------- WebGPU first; WebGL 2 when asked (?webgl) or after the GPU device was lost once in this visit
 const UA = navigator.userAgent;
 const CHROMIUM = /Chrome\/|Chromium\//.test(UA) && !/Firefox\/|FxiOS|CriOS|EdgiOS/.test(UA);   // WebGPU here is mature; Safari, iOS browsers and Firefox get WebGL 2
+export const IS_CHROMIUM = CHROMIUM;
+export const COARSE = matchMedia('(pointer: coarse)').matches;
+export const QP = new URLSearchParams(location.search);   // test switches: ?debug ?webgl ?webgpu ?q= ?pr= ?aa=
 export const FORCE_WEBGL = /[?&]webgl\b/.test(location.search) || (!CHROMIUM && !/[?&]webgpu\b/.test(location.search)) || (() => { try { return sessionStorage.getItem('lu-webgl') === '1'; } catch (e) { return false; } })();
 function toWebGL() {
   try { sessionStorage.setItem('lu-webgl', '1'); } catch (e) { /* ignore */ }
@@ -35,9 +38,15 @@ export async function startRenderer(renderer) {
 }
 
 // ---------- frame rate guard: on a slow GPU, draw at a lower pixel ratio (measured after a warm-up, at most twice)
+// Big monitors at 2x would draw 10 to 15 million pixels a frame: keep the drawing buffer inside a budget.
+export function fitPixelRatio(maxPr, budget) {
+  const css = Math.max(1, innerWidth * innerHeight);
+  return Math.max(1, Math.min(devicePixelRatio || 1, maxPr, Math.sqrt(budget / css)));
+}
+
 export function qualityGuard(renderer, onChange) {
   let t0 = 0, n = 0, steps = 0, done = false, warm = 0;
-  return (now) => {
+  const guard = (now) => {
     if (done || document.hidden) { t0 = 0; return; }
     if (!warm) { warm = now; return; }
     if (now - warm < 1500) return;
@@ -45,8 +54,38 @@ export function qualityGuard(renderer, onChange) {
     n++;
     if (now - t0 < 2500) return;
     const fps = (n * 1000) / (now - t0), pr = renderer.getPixelRatio();
-    if (fps < 30 && pr > 1) { const next = pr > 1.5 ? 1.5 : 1; renderer.setPixelRatio(next); if (onChange) onChange(next); steps++; t0 = 0; warm = now; if (next <= 1 || steps >= 2) done = true; }
+    if (fps < 30 && pr > 1) { const next = pr > 1.5 ? 1.5 : 1; guard.cap = next; renderer.setPixelRatio(next); if (onChange) onChange(next); steps++; t0 = 0; warm = now; if (next <= 1 || steps >= 2) done = true; }
     else done = true;
+  };
+  guard.cap = Infinity;   // the lowest pixel ratio it has stepped down to; resizes keep under it
+  return guard;
+}
+
+// ---------- ?debug: what this browser actually uses (graphics backend, GPU, frame rate, load), for screenshots
+export function debugPanel(renderer, stats) {
+  if (!QP.has('debug')) return () => {};
+  const el = document.createElement('pre');
+  el.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99;margin:0;padding:8px 10px;max-height:40vh;overflow:auto;font:11px/1.45 ui-monospace,Menlo,monospace;color:#d8ffe8;background:#000d;border:1px solid #fff4;border-radius:8px;white-space:pre-wrap;word-break:break-word;pointer-events:none';
+  document.body.appendChild(el);
+  let gpu = '…';
+  (async () => {
+    try {
+      const b = renderer.backend;
+      if (b && b.isWebGPUBackend) { const a = await navigator.gpu.requestAdapter(); const i = a && a.info; gpu = 'WebGPU · ' + (i ? [i.vendor, i.architecture, i.device, i.description].filter(Boolean).join(' ') : 'adapter info hidden'); }
+      else { const gl = b && b.gl; const ext = gl && gl.getExtension('WEBGL_debug_renderer_info'); gpu = 'WebGL 2 · ' + (gl ? (ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) : '?'); }
+    } catch (e) { gpu = 'GPU info error: ' + e.message; }
+  })();
+  let n = 0, t0 = performance.now(), worst = 0, prev = t0;
+  return () => {
+    const now = performance.now(); n++; worst = Math.max(worst, now - prev); prev = now;
+    if (now - t0 < 1000) return;
+    const fps = (n * 1000) / (now - t0), s = stats ? stats() : {};
+    el.textContent = [gpu, navigator.userAgent,
+      `screen ${innerWidth}×${innerHeight} · dpr ${devicePixelRatio} · pixel ratio ${renderer.getPixelRatio()} · canvas ${renderer.domElement.width}×${renderer.domElement.height}`,
+      `${fps.toFixed(0)} fps · slowest frame ${worst.toFixed(0)} ms`,
+      ...Object.entries(s).map(([k, v]) => `${k}: ${v}`),
+      `errors: ${window.__luErrors || 0}${window.__luLastError ? ' · last: ' + window.__luLastError : ''}`].join('\n');
+    n = 0; t0 = now; worst = 0;
   };
 }
 

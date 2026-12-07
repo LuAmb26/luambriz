@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { texture, uv, uniform, vec2, vec3, float, mix, cos, sin, dot, normalView, positionView, positionLocal, time, instancedBufferAttribute, mx_noise_float, pass, screenUV, clamp, smoothstep } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { installDiag, FORCE_WEBGL, startRenderer, qualityGuard, hashStr, rng, shuffle, BlockFeed, Sfx, Voice, fmt, esc, dateEs } from '../shared/common.js';
+import { installDiag, FORCE_WEBGL, startRenderer, qualityGuard, fitPixelRatio, debugPanel, QP, hashStr, rng, shuffle, BlockFeed, Sfx, Voice, fmt, esc, dateEs } from '../shared/common.js';
 import { mountBar, onPause, tips as makeTips, openPanel, closePanel, panelOpen, toast as shellToast, getLang, soundOn, motionOff, toSite, siteLive, idLine, proofRows, factsHtml, dispHtml, noteOf, recText, labels, layerOf, store } from '../shared/shell.js';
 import { CW, CH, SUIT, drawFace, drawFoilMask, drawBack, drawProof, drawBoard, drawWood, drawPicado, proofLines, subline, cardTitle } from './cardart.js';
 
@@ -78,8 +78,11 @@ const WEBGL = FORCE_WEBGL;
 
 // ------------------------------------------------------------ renderer + scene
 const canvas = $('#scene');
-const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: WEBGL });
-renderer.setPixelRatio(Math.min(devicePixelRatio, LITE ? 1 : 2));
+const renderer = new THREE.WebGPURenderer({ canvas, antialias: QP.get('aa') !== '0', forceWebGL: WEBGL });
+const PR_MAX = +QP.get('pr') || (LITE ? 1 : 2), PX_BUDGET = (+QP.get('px') || 5) * 1e6;
+const prNow = () => Math.min(fitPixelRatio(PR_MAX, PX_BUDGET), quality ? quality.cap : Infinity);
+let quality = null;
+renderer.setPixelRatio(prNow());
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
@@ -95,7 +98,8 @@ const post = new THREE.RenderPipeline(renderer);
 const scenePass = pass(scene, camera);
 const sceneColor = scenePass.getTextureNode('output');
 const vig = clamp(float(1.15).sub(screenUV.sub(0.5).length().mul(1.05)), 0, 1);
-post.outputNode = sceneColor.add(bloom(sceneColor, 0.24, 0.4, 0.9)).mul(vig);
+const sceneSafe = clamp(sceneColor, 0, 48);   // keeps a stray NaN or overflow out of the bloom
+post.outputNode = sceneSafe.add(bloom(sceneSafe, 0.24, 0.4, 0.9)).mul(vig);
 
 // lights
 const spot = new THREE.SpotLight(0xffd6a0, 13, 6, 0.8, 0.7, 1.3);
@@ -218,6 +222,25 @@ function layout() {
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
   placeStatic();
+  fitControls();
+}
+// where the tabla sits on screen (its four corners), so the controls can keep clear of it
+function boardOnScreen() {
+  camera.updateMatrixWorld(); board.updateMatrixWorld();
+  const pts = [];
+  for (const sx of [-0.4, 0.4]) for (const sz of [-0.56, 0.56]) { const v = board.localToWorld(new THREE.Vector3(sx, 0.012, sz)).project(camera); pts.push([(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]); }
+  return pts;
+}
+// computers and tablets: the controls wrap beside the tabla; where there is no room, they fold into Opciones
+function fitControls() {
+  const bl = $('#bl'); if (!bl) return;
+  if (innerWidth <= 760 || innerHeight <= 520) { bl.classList.remove('compact'); bl.style.maxWidth = ''; return; }   // phones: the CSS folds them
+  const left = parseFloat(getComputedStyle(bl).left) || 14;
+  const room = Math.min(...boardOnScreen().map((p) => p[0])) - left - 18;
+  const compact = room < 362;   // 362 px: mode and speed still fit on one line
+  bl.classList.toggle('compact', compact);
+  if (!compact && bl.classList.contains('open')) setOpts(false);
+  bl.style.maxWidth = compact ? '' : Math.min(560, Math.floor(room)) + 'px';
 }
 function showPose() {
   camera.updateMatrixWorld();
@@ -337,7 +360,7 @@ let partidaSeq = 0;
 async function newPartida({ seed = null, already = 0, blockH = null } = {}) {
   const my = ++partidaSeq;
   if (inspected || panelOpen()) { inspected = null; inspectRestore = null; if (panelOpen()) closePanel(); }
-  clearTimeout(callTimer); busy = false; blockQ.length = 0;
+  clearTimeout(callTimer); busy = false; blockQ.length = 0; rollover = null;
   for (const c of [...tabla3d, ...pile3d]) c && c.dispose();
   if (shown) { shown.dispose(); shown = null; }
   tabla3d = []; pile3d = [];
@@ -508,11 +531,11 @@ const feed = new BlockFeed({
     if (st.mode !== 'bloque' || !started) return;
     if (b.first || !game || game.blockP == null) return setupBlockPartida(b);
     const P = Math.floor(b.height / 54);
-    if (P !== game.blockP) return setupBlockPartida(b);
+    if (P !== game.blockP || rollover) { if (paused) { rollover = b; return; } rollover = null; return setupBlockPartida(b); }
     blockQ.push(b.height); drainCalls();
   },
 });
-let blockStatus = 'off', lastBlock = null, lastDetails = null;
+let blockStatus = 'off', lastBlock = null, lastDetails = null, rollover = null;   // rollover: a block that starts the next partida, held while you look at a proof
 const blockQ = []; let draining = false;
 async function drainCalls() {
   if (draining) return; draining = true;
@@ -530,10 +553,11 @@ function updateChip() {
   const lab = chip.querySelector('b'), sm = chip.querySelector('small');
   chip.dataset.s = blockStatus; chip.hidden = !lastBlock && blockStatus !== 'connecting';
   if (!lastBlock) { lab.textContent = blockStatus === 'connecting' ? t('conn') : '—'; sm.textContent = ''; return; }
-  lab.textContent = `${t('live')} ${fmt(lastBlock.height)}`;
+  chipLabel(lab, t('live'), fmt(lastBlock.height));
   sm.textContent = blockStatus === 'sim' ? t('sim') : '';
   chip.title = lastDetails && lastDetails.height === lastBlock.height ? [lastDetails.pool, lastDetails.txs ? fmt(lastDetails.txs) + ' tx' : ''].filter(Boolean).join(' · ') : '';
 }
+function chipLabel(el, word, num) { const s = document.createElement('span'); s.className = 'cw'; s.textContent = word; el.replaceChildren(s, ' ' + num); }
 function flashChip() { const c = $('#chip'); if (!c) return; c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); }
 function setModeNote() { const n = $('#modeNote'); if (n) n.textContent = st.mode === 'bloque' ? (blockStatus === 'sim' ? t('simNote') : t('blockNote')) : ''; }
 
@@ -590,7 +614,11 @@ document.addEventListener('click', (e) => {
   if (b.dataset.speed) { st.speed = b.dataset.speed; save(); syncControls(); scheduleNext(800); }
   if (b.dataset.pat) { st.pattern = b.dataset.pat; save(); syncControls(); checkReady(); }
 });
-$('#optT').onclick = () => { const on = !$('#bl').classList.contains('open'); $('#bl').classList.toggle('open', on); $('#optT').setAttribute('aria-expanded', String(on)); };
+function setOpts(on) { $('#bl').classList.toggle('open', on); $('#optT').setAttribute('aria-expanded', String(on)); }
+$('#optT').onclick = () => setOpts(!$('#bl').classList.contains('open'));
+let swallowT = -1e9;   // a tap on the table while Opciones is open only closes Opciones
+canvas.addEventListener('pointerdown', () => { if ($('#bl').classList.contains('open')) { setOpts(false); swallowT = performance.now(); } }, true);
+const swallowed = () => performance.now() - swallowT < 700;
 $('#voice').onclick = () => { st.voice = !st.voice; voice.on = st.voice; if (!st.voice) voice.stop(); save(); syncControls(); };
 $('#auto').onclick = () => { st.auto = !st.auto; save(); syncControls(); };
 $('#full').onclick = () => { st.full = !st.full; save(); syncControls(); if (st.mode === 'cantina') newPartida(); };
@@ -618,7 +646,7 @@ addEventListener('keydown', (e) => {
   if (e.key === ' ' && started) { e.preventDefault(); claim(); }
   else if (e.key === 'u' || e.key === 'U') document.body.classList.toggle('photo');
   else if (e.key === 'Escape') {
-    if (tipsBox.isOpen()) tipsBox.close(); else if (panelOpen()) closePanel(); else if ($('#deckview').classList.contains('on')) closeDeck();
+    if (tipsBox.isOpen()) tipsBox.close(); else if ($('#bl').classList.contains('open')) setOpts(false); else if (panelOpen()) closePanel(); else if ($('#deckview').classList.contains('on')) closeDeck();
     else if (document.body.classList.contains('photo')) document.body.classList.remove('photo'); else toSite('close');
   }
   else if (e.key.startsWith('Arrow') && started && game) { e.preventDefault(); kbMove({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]); }
@@ -642,7 +670,7 @@ let clickT = null;
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 let pressT = null, pressed = false, pressAt = null;
 canvas.addEventListener('pointerdown', (e) => {   // touch: press and hold a card to see its proof
-  if (!started || e.pointerType !== 'touch') return;
+  if (!started || e.pointerType !== 'touch' || swallowed()) return;
   pressed = false; pressAt = [e.clientX, e.clientY]; clearTimeout(pressT);
   pressT = setTimeout(() => { const c = pick(e); if (c && c !== inspected) { pressed = true; clearTimeout(clickT); inspect(c); } }, 480);
 });
@@ -650,7 +678,7 @@ canvas.addEventListener('pointermove', (e) => { if (pressAt && Math.hypot(e.clie
 for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, () => { clearTimeout(pressT); pressAt = null; });
 canvas.addEventListener('contextmenu', (e) => { if (started && TOUCH) e.preventDefault(); });
 canvas.addEventListener('click', (e) => {
-  if (!started) return;
+  if (!started || swallowed()) return;
   if (pressed) { pressed = false; return; }   // the long press already opened the proof
   const c = pick(e);
   clearTimeout(clickT);
@@ -658,7 +686,7 @@ canvas.addEventListener('click', (e) => {
   if (!c) return;
   clickT = setTimeout(() => { if (c.slot != null) markSlot(c.slot); else inspect(c); }, 230);
 });
-canvas.addEventListener('dblclick', (e) => { if (!started) return; clearTimeout(clickT); const c = pick(e); if (c && c !== inspected) inspect(c); });
+canvas.addEventListener('dblclick', (e) => { if (!started || swallowed()) return; clearTimeout(clickT); const c = pick(e); if (c && c !== inspected) inspect(c); });
 
 // inspect: the card lifts and turns over to show its proof
 let inspected = null, inspectRestore = null;
@@ -700,7 +728,7 @@ let panelCard = null;
 function afterPanelClose() {
   panelCard = null;
   sendHome();
-  if (paused && !$('#deckview').classList.contains('on')) { paused = false; scheduleNext(1500); drainCalls(); }
+  if (paused && !$('#deckview').classList.contains('on')) resume();
 }
 function fillPanel(c) {
   const live = siteLive(), tip = (live && live.tip) || (lastBlock && blockStatus === 'live' ? lastBlock.height : null);
@@ -755,12 +783,18 @@ function buildDeckView() {
 }
 $('#dfilters').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; deckFilter = b.dataset.f; buildDeckView(); });
 function openDeck() { buildDeckView(); $('#deckview').classList.add('on'); paused = true; clearTimeout(callTimer); }
-function closeDeck() { if (!$('#deckview').classList.contains('on')) return; $('#deckview').classList.remove('on'); if (!inspected && !panelOpen()) { paused = false; scheduleNext(1500); drainCalls(); } }
+function closeDeck() { if (!$('#deckview').classList.contains('on')) return; $('#deckview').classList.remove('on'); if (!inspected && !panelOpen()) resume(); }
+function resume() {
+  paused = false;
+  if (rollover && st.mode === 'bloque' && started) { const b = rollover; rollover = null; setupBlockPartida(b); return; }
+  scheduleNext(1500); drainCalls();
+}
 $('#dclose').onclick = closeDeck;
 
 // ------------------------------------------------------------ frame loop
 let last = performance.now();
-const quality = qualityGuard(renderer);
+quality = qualityGuard(renderer);
+const dbg = debugPanel(renderer, () => ({ cards: deck.length, mode: st.mode, called: game ? game.called.size + ' / ' + game.order.length : '-', backend: FORCE_WEBGL ? 'WebGL 2 (forced)' : 'WebGPU first' }));
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   for (let i = tweens.length - 1; i >= 0; i--) {
@@ -777,10 +811,12 @@ function frame(now) {
   spot.intensity = 13 + Math.sin(now / 1000 * 7.3) * 0.18 + Math.sin(now / 1000 * 2.1) * 0.25;
   if (started) quality(now);
   post.render();
+  dbg();
 }
 const mouse = new THREE.Vector2();
 addEventListener('pointermove', (e) => { mouse.set(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5); });
 addEventListener('resize', () => {
+  renderer.setPixelRatio(prNow());
   const pile0 = L.pile ? L.pile.clone() : null;
   layout();
   if (!game) return;
@@ -809,4 +845,4 @@ feed.start();
 renderer.setAnimationLoop(frame);
 document.body.classList.add('ready');
 $('#go').disabled = false; $('#go').textContent = t('start');
-window.__lu = { lang: () => st.lang, deck, project: (v) => { const p = v.clone().project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, beans: () => beanState, beanMesh: beans, game: () => game, callNext, claim, newPartida, markSlot, inspect, closeInspect, tabla: () => tabla3d, pile: () => pile3d, shownCard: () => shown, slotPos, Q_UP, state: () => ({ inspected: inspected ? inspected.idx : null, paused, busy, away, blockQ: blockQ.length, panel: panelOpen(), mode: st.mode, started }), proofOn: (cd) => cd.back.material !== backMat, feed: () => feed, stop: () => renderer.setAnimationLoop(null), frame: () => frame(performance.now()) };
+window.__lu = { lang: () => st.lang, deck, project: (v) => { const p = v.clone().project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, beans: () => beanState, beanMesh: beans, game: () => game, callNext, claim, newPartida, markSlot, inspect, closeInspect, tabla: () => tabla3d, pile: () => pile3d, shownCard: () => shown, slotPos, Q_UP, state: () => ({ inspected: inspected ? inspected.idx : null, paused, busy, away, blockQ: blockQ.length, rollover: rollover ? rollover.height : null, panel: panelOpen(), mode: st.mode, started }), proofOn: (cd) => cd.back.material !== backMat, boardOnScreen, feed: () => feed, stop: () => renderer.setAnimationLoop(null), frame: () => frame(performance.now()) };

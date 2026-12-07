@@ -68,7 +68,7 @@ body.still *,body.still *::before,body.still *::after{animation-duration:.001s!i
 .pstart .meter{font:12px var(--f-mono);color:var(--mute);margin:16px 0 8px;min-height:1.5em}
 .pstart .bar{height:3px;background:var(--line);border-radius:3px;overflow:hidden;max-width:340px;margin-bottom:18px}
 .pstart .bar i{display:block;height:100%;width:0;background:var(--utxo);transition:width .2s}
-.pstart .opts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.pstart .opts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;position:sticky;bottom:12px;z-index:1}
 .pstart small{display:block;color:var(--mute);font-size:12px;line-height:1.5;margin-top:18px;max-width:64ch}
 .pstart .err{color:#ffb3c8;font-size:14px;margin-top:12px}
 
@@ -119,4 +119,5 @@ body.still *,body.still *::before,body.still *::after{animation-duration:.001s!i
 #diag.on{display:block}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}}
 
+@media (max-width:374px){.pchip.live .cw{display:none}}
 @media (max-width:520px){.pbar .pback span{display:none}.pbar .pback{padding:0 9px}.pbar .ptitle{display:none}.pbar .ptools{margin-left:auto}.pchip.live small{display:none}}

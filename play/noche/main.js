@@ -1,12 +1,23 @@
 import * as THREE from 'three/webgpu';
 import { attribute, uniform, uniformArray, vec2, vec3, vec4, float, int, mix, sin, cos, exp, log, atan, dot, cross, normalize, length, clamp, smoothstep, time, uv, hash, vertexIndex, instanceIndex, instancedBufferAttribute, positionLocal, positionWorld, pass, screenUV, max as tmax, min as tmin, mx_noise_float, texture } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { installDiag, FORCE_WEBGL, startRenderer, qualityGuard, BlockFeed, Sfx, fmt, esc, dateEs } from '../shared/common.js';
+import { installDiag, FORCE_WEBGL, startRenderer, qualityGuard, fitPixelRatio, debugPanel, IS_CHROMIUM, COARSE, QP, BlockFeed, Sfx, fmt, esc, dateEs } from '../shared/common.js';
 import { mountBar, onPause, tips as makeTips, openPanel, closePanel, panelOpen, toast as shellToast, getLang, soundOn, motionOff, toSite, siteLive, idLine, proofRows, factsHtml, dispHtml, noteOf, recText, layerOf, title as wtitle, store } from '../shared/shell.js';
 
 const diag = installDiag();
 const $ = (s) => document.querySelector(s);
-const LITE = /[?&#]lite\b/.test(location.href) || (!/[?&#]full\b/.test(location.href) && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820);
+const FULL = /[?&#]full\b/.test(location.href);
+const LITE = /[?&#]lite\b/.test(location.href) || (!FULL && COARSE && Math.min(screen.width, screen.height) < 820);   // phones
+const TABLET = !LITE && !FULL && COARSE;
+// How much the GPU draws per frame. Huge point counts made Apple GPUs in Safari drop parts of the frame (black tiles), so
+// every work is capped (its brightest pixels stay; big works are sampled evenly) and only Chrome/Edge on a computer get the dense sky.
+const TIER = LITE ? 0 : TABLET ? 1 : IS_CHROMIUM ? 3 : 2;
+const DUST_Q = +QP.get('q') || [4000, 8000, 16000, 64000][TIER];            // most stars any one work gets
+const CELLS = [[16, 12, 8, 6], [20, 14, 8, 6], [26, 18, 10, 8], [34, 24, 12, 12]][TIER];   // bright stars per side: UTXO, other, galaxy, echo
+const PR_MAX = +QP.get('pr') || [1, 1.5, 1.5, 2][TIER];
+const PX_BUDGET = (+QP.get('px') || [1.5, 3, 3.2, 5][TIER]) * 1e6;           // drawing-buffer pixels
+let prCap = Infinity;
+const prNow = () => Math.min(fitPixelRatio(PR_MAX, PX_BUDGET), prCap);
 const PROBE = /[?&#]probe\b/.test(location.href);
 const WEBGL = FORCE_WEBGL;
 const DEEP = new URLSearchParams(location.search).get('w');
@@ -21,18 +32,18 @@ const S = {
     pix: 'pixel', block: 'Bloque', sim: 'simulado', conn: 'Conectando', tx: 'tx', echoShort: 'eco',
     g_utxo: 'UTXO set · nunca se pone', g_witness: 'Testigo · sale y se pone', g_arweave: 'Arweave · nebulosa lejana', g_cp: 'Counterparty · planeta', g_x: 'Ethereum y Base · la galaxia', g_house: 'Una casa del pueblo: una de sus transacciones UTXO',
     echo: (x) => `Eco de ${x}: el mismo archivo, inscrito otra vez.`, restamp: (x) => `Re-stamp de ${x}.`, pointer: 'Estrella puntero: su inscripción en Bitcoin que apunta a Arweave.', nopointer: 'Esta obra no tiene estrella puntero en Bitcoin.',
-    starsRow: 'Estrellas', house: (n) => `En el pueblo es una casa con ${fmt(n)} ventanas encendidas, una por salida de datos.`,
+    starsRow: 'Pixeles', house: (n) => `En el pueblo es una casa con ${fmt(n)} ventanas encendidas, una por salida de datos.`,
     resampled: 'El sitio guarda una copia web de esta obra: sus estrellas se remuestrean al tamaño que tiene en cadena.',
     starry: 'Sus estrellas salen de la cuadrícula de 128 px que esta inscripción amplía 9×.',
-    lgUtxo: (p) => `en el UTXO set · nunca se ponen (${p} estrellas, una por pixel)`, lgWit: 'inscripciones en el testigo · salen y se ponen', lgAr: (n) => `en Arweave · nebulosas lejanas, ${n} con estrella puntero en Bitcoin`,
+    lgUtxo: (p) => `en el UTXO set · nunca se ponen (${p} pixeles; cada estrella es uno de ellos)`, lgWit: 'inscripciones en el testigo · salen y se ponen', lgAr: (n) => `en Arweave · nebulosas lejanas, ${n} con estrella puntero en Bitcoin`,
     lgCp: 'assets de Counterparty · planetas', lgX: 'en Ethereum y Base · la galaxia', lgWin: 'ventanas en el pueblo: una por salida de datos de sus transacciones UTXO',
     lgNodes: (p) => `luces del valle: nodos de Bitcoin alcanzables · <b style="color:var(--utxo)">${p}</b> podados`, lgNote: (d) => `Nodos: instantánea de bitnodes.io, ${d}.`,
     prunedNote: 'Un nodo podado borra los bloques viejos: las inscripciones del testigo se apagan. El UTXO set se queda.', archiveNote: 'Un nodo de archivo guarda todo el cielo.',
     c0: '23 de diciembre de 2021', c0b: 'Ethereum · Mooncat Steals Starry Night, su primer NFT',
     c1: '11 de abril de 2023', c1b: 'bloque 784,869 · MOONLIZARD, su primera inscripción',
-    c2: 'Un cielo de 1,152 × 1,152 pixeles', c2b: 'bloque 784,973 · 1,327,104 estrellas, inscrito tres veces',
+    c2: 'Un cielo de 1,152 × 1,152 pixeles', c2b: 'bloque 784,973 · 1,327,104 pixeles, inscrito tres veces',
     c3: 'El mismo cielo, a 42 × 42', c3b: 'bloque 785,109 · stamp #17,584, de sus primeros stamps: 1,764 estrellas',
-    c4: 'Y cada nodo lo guarda', c4b: (p) => `46 obras y un re-stamp en el UTXO set · ${p} estrellas que nunca se ponen`,
+    c4: 'Y cada nodo lo guarda', c4b: (p) => `46 obras y un re-stamp en el UTXO set · ${p} pixeles que nunca se ponen`,
     c5b: (o) => `guardados en ${o} salidas de datos: los guarda cada nodo completo`,
     simNote: 'Sin conexión a la red: las estrellas fugaces siguen bloques simulados, marcados como tales.',
     eye: 'Juega · Lu Ambriz',
@@ -49,18 +60,18 @@ const S = {
     pix: 'pixel', block: 'Block', sim: 'simulated', conn: 'Connecting', tx: 'tx', echoShort: 'echo',
     g_utxo: 'UTXO set · never sets', g_witness: 'Witness · rises and sets', g_arweave: 'Arweave · a far nebula', g_cp: 'Counterparty · a planet', g_x: 'Ethereum and Base · the galaxy', g_house: 'A house in the village: one of her UTXO transactions',
     echo: (x) => `Echo of ${x}: the same file, inscribed again.`, restamp: (x) => `Re-stamp of ${x}.`, pointer: 'Pointer star: her inscription on Bitcoin that points to Arweave.', nopointer: 'This work has no pointer star on Bitcoin.',
-    starsRow: 'Stars', house: (n) => `In the village it is a house with ${fmt(n)} lit windows, one per data output.`,
+    starsRow: 'Pixels', house: (n) => `In the village it is a house with ${fmt(n)} lit windows, one per data output.`,
     resampled: 'The site keeps a web copy of this work: its stars are resampled to its on-chain size.',
     starry: 'Its stars come from the 128-px grid this inscription enlarges 9×.',
-    lgUtxo: (p) => `in the UTXO set · never set (${p} stars, one per pixel)`, lgWit: 'inscriptions in the witness · rise and set', lgAr: (n) => `on Arweave · far nebulae, ${n} with a pointer star on Bitcoin`,
+    lgUtxo: (p) => `in the UTXO set · never set (${p} pixels; every star is one of them)`, lgWit: 'inscriptions in the witness · rise and set', lgAr: (n) => `on Arweave · far nebulae, ${n} with a pointer star on Bitcoin`,
     lgCp: 'Counterparty assets · planets', lgX: 'on Ethereum and Base · the galaxy', lgWin: 'windows in the village: one per data output of her UTXO transactions',
     lgNodes: (p) => `valley lights: reachable Bitcoin nodes · <b style="color:var(--utxo)">${p}</b> pruned`, lgNote: (d) => `Nodes: bitnodes.io snapshot, ${d}.`,
     prunedNote: 'A pruned node deletes old blocks: the inscriptions in the witness go dark. The UTXO set stays.', archiveNote: 'An archival node keeps the whole sky.',
     c0: '23 December 2021', c0b: 'Ethereum · Mooncat Steals Starry Night, her first NFT',
     c1: '11 April 2023', c1b: 'block 784,869 · MOONLIZARD, her first inscription',
-    c2: 'A sky of 1,152 × 1,152 pixels', c2b: 'block 784,973 · 1,327,104 stars, inscribed three times',
+    c2: 'A sky of 1,152 × 1,152 pixels', c2b: 'block 784,973 · 1,327,104 pixels, inscribed three times',
     c3: 'The same sky at 42 × 42', c3b: 'block 785,109 · stamp #17,584, among her first stamps: 1,764 stars',
-    c4: 'And every node keeps it', c4b: (p) => `46 works and a re-stamp in the UTXO set · ${p} stars that never set`,
+    c4: 'And every node keeps it', c4b: (p) => `46 works and a re-stamp in the UTXO set · ${p} pixels that never set`,
     c5b: (o) => `locked in ${o} data outputs, kept by every full node`,
     simNote: 'No network connection: shooting stars follow simulated blocks, labelled as such.',
     eye: 'Play · Lu Ambriz',
@@ -150,8 +161,8 @@ for (let k = 0; k < 300; k++) { const th = THETA_RISE - k * 0.5 * D2R, a = altOf
 
 // ------------------------------------------------------------ renderer
 const canvas = $('#scene');
-const renderer = new THREE.WebGPURenderer({ canvas, antialias: !LITE, forceWebGL: WEBGL });
-renderer.setPixelRatio(Math.min(devicePixelRatio, LITE ? 1 : 2));
+const renderer = new THREE.WebGPURenderer({ canvas, antialias: QP.get('aa') === '1', forceWebGL: WEBGL });   // no MSAA: the sky is points, and MSAA made the Safari problem worse
+renderer.setPixelRatio(prNow());
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.NeutralToneMapping;
 await startRenderer(renderer);
@@ -162,7 +173,8 @@ camera.position.set(0, 1.7, 0);
 const post = new THREE.RenderPipeline(renderer);
 const sp = pass(scene, camera); const sc = sp.getTextureNode('output');
 const vig = clamp(float(1.2).sub(screenUV.sub(0.5).length().mul(1.1)), 0, 1);
-post.outputNode = sc.add(bloom(sc, 0.62, 0.5, 0.34)).mul(vig);
+const scSafe = clamp(sc, 0, 48);   // a NaN or overflowing pixel would spread through the bloom as big black blocks
+post.outputNode = scSafe.add(bloom(scSafe, 0.62, 0.5, 0.34)).mul(vig);
 
 // sky dome gradient
 const domeMat = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false });
@@ -185,14 +197,15 @@ function patchNode(uvN, wi) {
   return normalize(p).mul(R);
 }
 const pxPerRad = uniform(800);
-const uDpr = uniform(Math.min(devicePixelRatio, LITE ? 1 : 2));
+const uDpr = uniform(prNow());
 const skyDim = uniform(1);
 
 // ------------------------------------------------------------ the stars: every pixel (1 px points)
 const dustWorks = W.filter((w) => w.data && w.k !== 'o-moonlizard');
 let nDust = 0;
-const stride = (w) => Math.max(1, Math.ceil(Math.sqrt((w.dw * w.dh) / (LITE ? 12000 : w.echoOf ? 40000 : 1e9))));
-for (const w of dustWorks) { const s = stride(w); for (let y = 0; y < w.dh; y += s) for (let x = 0; x < w.dw; x += s) { const i = (y * w.dw + x) * 4; if (Math.max(w.data[i], w.data[i + 1], w.data[i + 2]) >= 6) nDust++; } }
+for (const w of dustWorks) { let k = 0; for (let i = 0; i < w.data.length; i += 4) if (Math.max(w.data[i], w.data[i + 1], w.data[i + 2]) >= 6) k++; w.nLit = k; }
+const stride = (w) => { const q = w.echoOf ? DUST_Q / 3 : DUST_Q; return w.nLit <= q ? 1 : Math.ceil(Math.sqrt(w.nLit / q)); };
+for (const w of dustWorks) { const s = stride(w); w.ds = s; for (let y = 0; y < w.dh; y += s) for (let x = 0; x < w.dw; x += s) { const i = (y * w.dw + x) * 4; if (Math.max(w.data[i], w.data[i + 1], w.data[i + 2]) >= 6) nDust++; } }
 const dA = new Uint16Array(nDust * 2), dC = new Uint8Array(nDust * 4);
 {
   let n = 0;
@@ -206,7 +219,7 @@ const dA = new Uint16Array(nDust * 2), dC = new Uint8Array(nDust * 4);
     }
     w.dustN = n - w.dust0;
     // dust gain: dense works glow less per point
-    extV[w.i].z = Math.max(w.dw, w.dh);   // pixels along the longest side (dust density)
+    extV[w.i].z = Math.max(w.dw, w.dh) / s;   // drawn stars along the longest side (keeps brightness even when a work is sampled)
   }
 }
 const dustGeo = new THREE.BufferGeometry();
@@ -231,7 +244,7 @@ const dust = new THREE.Points(dustGeo, dustMat); dust.frustumCulled = false; sky
 // ------------------------------------------------------------ bright stars (sprites) per work
 const spr = [];
 for (const w of dustWorks) {
-  const m = Math.max(w.dw, w.dh), cells = Math.min(w.grp === 'utxo' && !w.restampOf ? 46 : w.grp === 'x' ? 14 : w.echoOf ? 16 : 34, m);
+  const m = Math.max(w.dw, w.dh), cells = Math.min(w.grp === 'utxo' && !w.restampOf ? CELLS[0] : w.grp === 'x' ? CELLS[2] : w.echoOf ? CELLS[3] : CELLS[1], m);
   const cs = m / cells; w.spr0 = spr.length;
   for (let gy = 0; gy < w.dh / cs; gy++) for (let gx = 0; gx < w.dw / cs; gx++) {
     let r = 0, g = 0, b = 0, n = 0, mx = 0;
@@ -301,7 +314,7 @@ const moonTex = new THREE.Texture(moon.img); moonTex.colorSpace = THREE.SRGBColo
 const moonOp = uniform(0);
 const moonMesh = patchMesh(moon, moonTex, (m, tex) => {
   const d = uv().sub(0.5).mul(vec2(moon.w / Math.max(moon.w, moon.h), moon.h / Math.max(moon.w, moon.h))).length();
-  const disc = smoothstep(0.37, 0.355, d), halo = exp(d.mul(d).mul(-22)).mul(0.5);
+  const disc = float(1).sub(smoothstep(0.355, 0.37, d)), halo = exp(d.mul(d).mul(-22)).mul(0.5);
   m.colorNode = vec4(texture(tex).rgb.mul(disc).mul(0.85).add(vec3(0.45, 0.55, 0.9).mul(halo.mul(0.5))).mul(moonOp).mul(skyDim), 1);
 });
 moonMesh.scale.setScalar(2.0);
@@ -312,7 +325,7 @@ const nebs = W.filter((w) => w.grp === 'arweave').map((w) => {
     const p = uv().sub(0.5); const d = p.length();
     const wob = mx_noise_float(vec3(uv().mul(3), time.mul(0.05))).mul(0.03);
     const col = texture(tx, uv().add(wob)).rgb;
-    const fall = smoothstep(0.5, 0.12, d);
+    const fall = float(1).sub(smoothstep(0.12, 0.5, d));
     m.colorNode = vec4(col.mul(col).mul(1.3).mul(fall).mul(w.op).mul(skyDim), 1);
   });
   return w;
@@ -324,7 +337,7 @@ const planets = W.filter((w) => w.grp === 'cp').map((w, j) => {
   const ax = w.w > w.h ? w.h / w.w : 1, ay = w.h > w.w ? w.w / w.h : 1;
   w.mesh = patchMesh(w, tex, (m, tx) => {
     const p = uv().sub(0.5), d = p.length();
-    const disc = smoothstep(0.42, 0.405, d), rim = smoothstep(0.28, 0.42, d).mul(disc);
+    const disc = float(1).sub(smoothstep(0.405, 0.42, d)), rim = smoothstep(0.28, 0.42, d).mul(disc);
     const col = texture(tx, vec2(p.x.mul(ax).add(0.5), p.y.mul(ay).add(0.5))).rgb;
     const halo = exp(d.mul(d).mul(-16)).mul(float(1).sub(disc));
     m.colorNode = vec4(col.mul(disc).mul(float(1).sub(rim.mul(0.5))).add(vec3(0.62, 0.55, 1).mul(halo.mul(0.3))).mul(w.op).mul(skyDim), 1);
@@ -345,9 +358,9 @@ function movePlanets() {
 const galOp = uniform(0);
 patchMesh(GAL, null, (m) => {
   const p = uv().sub(0.5).mul(2), r = p.length(), a = atan(p.y, p.x);
-  const arms = cos(a.mul(2).sub(log(r.add(0.03)).mul(4.0))).mul(0.5).add(0.5);
-  const core = exp(r.mul(r).mul(-30)), disk = exp(r.mul(-3.0)).mul(smoothstep(1.0, 0.5, r));
-  m.colorNode = vec4(vec3(1.0, 0.42, 0.7).mul(core.mul(0.8).add(disk.mul(arms.pow(3)).mul(0.45))).mul(0.2).mul(galOp).mul(skyDim), 1);
+  const arms = clamp(cos(a.mul(2).sub(log(r.add(0.03)).mul(4.0))).mul(0.5).add(0.5), 0, 1);
+  const core = exp(r.mul(r).mul(-30)), disk = exp(r.mul(-3.0)).mul(float(1).sub(smoothstep(0.5, 1.0, r)));
+  m.colorNode = vec4(vec3(1.0, 0.42, 0.7).mul(core.mul(0.8).add(disk.mul(arms.mul(arms).mul(arms)).mul(0.45))).mul(0.2).mul(galOp).mul(skyDim), 1);
 });
 // Arweave: each nebula's pointer inscription on Bitcoin, a small amber star tied to it
 const ptrs = W.filter((w) => w.grp === 'arweave' && w.pointer);
@@ -460,8 +473,8 @@ const nodes = new THREE.Sprite(nodeMat); nodes.count = nN; nodes.frustumCulled =
 // ------------------------------------------------------------ shooting stars (one per block)
 const streakMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
 const streakP = uniform(0);
-{ const x = uv().x, y = uv().y.sub(0.5).abs(); const head = smoothstep(streakP.sub(0.45), streakP, x).mul(smoothstep(streakP.add(0.02), streakP, x));
-  streakMat.colorNode = vec4(vec3(1, 0.95, 0.85).mul(head).mul(smoothstep(0.5, 0.0, y)).mul(3.2), 1); }
+{ const x = uv().x, y = uv().y.sub(0.5).abs(); const head = smoothstep(streakP.sub(0.45), streakP, x).mul(float(1).sub(smoothstep(streakP, streakP.add(0.02), x)));
+  streakMat.colorNode = vec4(vec3(1, 0.95, 0.85).mul(head).mul(float(1).sub(smoothstep(0.0, 0.5, y))).mul(3.2), 1); }
 const streak = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), streakMat); streak.visible = false; scene.add(streak);
 function shootingStar(label) {
   const yaw0 = look.yaw + (Math.random() - 0.5) * 0.5, pit = Math.min(1.2, Math.max(0.25, look.pitch + 0.15 + Math.random() * 0.2));
@@ -731,7 +744,7 @@ function updateLabels() {
 
 // ------------------------------------------------------------ blocks: a shooting star for each new one
 let chipA = '—', chipB = '';
-function setChip(a, b) { chipA = a; chipB = b; const c = $('#chip'); if (!c) return; c.hidden = false; c.dataset.s = feed.status; c.querySelector('b').textContent = a; c.querySelector('small').textContent = b; c.title = feed.status === 'sim' ? t('simNote') : ''; }
+function setChip(a, b) { chipA = a; chipB = b; const c = $('#chip'); if (!c) return; c.hidden = false; c.dataset.s = feed.status; const lab = c.querySelector('b'), m = /^(.*\D)\s([\d.,]+)$/.exec(a || ''); if (m) { const s = document.createElement('span'); s.className = 'cw'; s.textContent = m[1]; lab.replaceChildren(s, ' ' + m[2]); } else lab.textContent = a || ''; c.querySelector('small').textContent = b; c.title = feed.status === 'sim' ? t('simNote') : ''; }
 const feed = new BlockFeed({ anchor: META.anchor, simEvery: 55000,
   onStatus: (s) => { if (s === 'connecting') setChip(t('conn'), ''); else setChip(chipA, chipB); $('#shoot').hidden = s !== 'sim'; },
   onBlock: async (b) => {
@@ -889,7 +902,8 @@ topbar.el.addEventListener('render', () => setChip(chipA, chipB));
 
 // ------------------------------------------------------------ frame loop
 let last = performance.now();
-const quality = qualityGuard(renderer, (pr) => { uDpr.value = pr; });
+const quality = qualityGuard(renderer, (pr) => { prCap = pr; uDpr.value = pr; });
+const dbg = debugPanel(renderer, () => ({ tier: ['phone', 'tablet', 'other browser', 'Chrome/Edge'][TIER] + (LITE ? ' (lite)' : ''), stars: fmt(nDust) + ' (cap ' + fmt(DUST_Q) + ' a work)', 'bright stars': fmt(NS), windows: fmt(WINS), antialias: QP.get('aa') === '1' ? 'on' : 'off', backend: FORCE_WEBGL ? 'WebGL 2 (forced)' : 'WebGPU first' }));
 const SPEED = { pause: 0, slow: (2 * Math.PI) / 1800, fast: (2 * Math.PI) / 60 };
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -900,8 +914,9 @@ function frame(now) {
   updateLabels();
   if (ready) quality(now);
   if (!PROBE) post.render();
+  dbg();
 }
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+addEventListener('resize', () => { renderer.setPixelRatio(prNow()); uDpr.value = renderer.getPixelRatio(); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 onPause((on) => { if (on) { night.stop(); renderer.setAnimationLoop(null); } else { if (st.sound && sfx.ok()) night.start(); last = performance.now(); renderer.setAnimationLoop(frame); } });
 
 camera.aspect = innerWidth / innerHeight;
