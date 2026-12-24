@@ -31,19 +31,20 @@ function edgeColor(img) {
   for (let i = 0; i < 64; i++) { const px = i % 8, py = (i / 8) | 0; if (px && py && px < 7 && py < 7) continue; r += d[i * 4]; g += d[i * 4 + 1]; b += d[i * 4 + 2]; n++; }
   return `rgb(${(r / n) | 0},${(g / n) | 0},${(b / n) | 0})`;
 }
+// Pixel works are first enlarged by whole pixels (kept with the card), then fitted smoothly: they fill the window at any size and stay sharp.
+function bigPixels(card, img, iw, ih, s) {
+  const m = Math.min(24, Math.ceil(s)); if (m < 2) return img;
+  if (card._px && card._pm >= m) return card._px;
+  const c = document.createElement('canvas'); c.width = iw * m; c.height = ih * m; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0, c.width, c.height);
+  card._px = c; card._pm = m; return c;
+}
 export function drawArt(x, img, card, X, Y, W, H) {
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height; if (!iw || !ih) return;
   x.save(); x.beginPath(); x.rect(X, Y, W, H); x.clip();
   x.fillStyle = card._edge || (card._edge = edgeColor(img)); x.fillRect(X, Y, W, H);
-  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
-  if (card.pix) {
-    const s = Math.max(1, Math.floor(Math.min(W / iw, H / ih)));
-    x.imageSmoothingEnabled = false;
-    x.drawImage(img, X + (W - iw * s) / 2, Y + (H - ih * s) / 2, iw * s, ih * s);
-  } else {
-    const s = Math.min(W / iw, H / ih);
-    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
-    x.drawImage(img, X + (W - iw * s) / 2, Y + (H - ih * s) / 2, iw * s, ih * s);
-  }
+  const s = Math.min(W / iw, H / ih), k = x.getTransform().a;   // k: how much this canvas enlarges the drawing
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  x.drawImage(card.pix ? bigPixels(card, img, iw, ih, s * k) : img, X + (W - iw * s) / 2, Y + (H - ih * s) / 2, iw * s, ih * s);
   x.restore();
 }
 export function subline(card, lang = 'es') {
@@ -114,44 +115,13 @@ export function drawBack(w = CW, h = CH) {
 }
 
 // ---------- a card's proof, printed on its back
-export function proofLines(card, lang = 'es', tip = null) {
-  return proofRows(card, lang, tip).map(([k, v]) => [k, v]);
-}
-function proofLinesOld(card, lang = 'es') {
-  const es = lang === 'es';
-  const L = [];
-  const date = dateEs(card.date, lang);
-  if (card.kind === 'Stamp') {
-    L.push([es ? 'Obra' : 'Work', `Stamp #${fmt(card.num)}`], [es ? 'Guardada en' : 'Stored in', es ? 'UTXO set · Bitcoin Stamps' : 'UTXO set · Bitcoin Stamps'],
-      [es ? 'Codificación' : 'Encoding', es ? card.enc[0] : card.enc[1]], [es ? 'Bloque' : 'Block', fmt(card.block)], [es ? 'Fecha' : 'Date', date],
-      [es ? 'Tamaño' : 'Size', `${card.w} × ${card.h} px`], ['Bytes', fmt(card.bytes)], [es ? 'Salidas' : 'Outputs', fmt(card.outs)]);
-    if (card.kb) L.push([es ? 'Llaves' : 'Keys', es ? 'quemadas: nadie la puede gastar' : 'burned: no one can spend it']);
-  } else if (card.kind === 'Ordinal') {
-    L.push([es ? 'Obra' : 'Work', `${es ? 'Inscripción' : 'Inscription'} #${fmt(card.num)}`], [es ? 'Guardada en' : 'Stored in', es ? 'datos testigo del bloque' : 'block witness data'],
-      [es ? 'Bloque' : 'Block', fmt(card.block)], [es ? 'Fecha' : 'Date', date], [es ? 'Tamaño' : 'Size', `${card.w} × ${card.h} px · ${card.mime || ''}`], ['Bytes', fmt(card.bytes)]);
-    if (card.eds) L.push([es ? 'Ediciones' : 'Editions', String(card.eds)]);
-  } else if (card.kind === 'ACME') {
-    L.push([es ? 'Obra' : 'Work', `ACME #${card.num}`], [es ? 'Guardada en' : 'Stored in', card.layer === 'arweave' ? (es ? 'Arweave, con huella y puntero en Bitcoin' : 'Arweave, fingerprint and pointer on Bitcoin') : (es ? 'datos testigo del bloque' : 'block witness data')],
-      [es ? 'Fecha' : 'Date', date], [es ? 'Tamaño' : 'Size', `${card.w} × ${card.h} px`], ['Bytes', fmt(card.bytes)]);
-    if (card.block) L.push([es ? 'Bloque' : 'Block', fmt(card.block)]);
-    if (card.edmax) L.push([es ? 'Edición' : 'Edition', `${card.edmax}`]);
-  } else if (card.kind === 'Counterparty') {
-    L.push([es ? 'Activo' : 'Asset', card.asset], [es ? 'Red' : 'Network', 'Counterparty (Bitcoin)'], [es ? 'Fecha' : 'Date', date]);
-    if (card.sup) L.push([es ? 'Suministro' : 'Supply', String(card.sup)]);
-    if (card.de) L.push([es ? 'Nota' : 'Note', card.de]);
-  } else {
-    L.push([es ? 'Cadena' : 'Chain', card.chain], [es ? 'Estándar' : 'Standard', card.kind], [es ? 'Fecha' : 'Date', date]);
-    if (card.eds) L.push([es ? 'Ediciones' : 'Editions', String(card.eds)]);
-    if (card.lotno) L.push([es ? 'Su número' : 'Her number', String(card.lotno)]);
-  }
-  return L;
-}
+export const proofLines = (card, lang = 'es', tip = null) => proofRows(card, lang, tip).map(([k, v]) => [k, v]);
 export function drawProof(card, lang = 'es', w = CW, h = CH) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.scale(w / CW, h / CH);
   const suit = SUIT[card.suit];
   rr(x, 0, 0, CW, CH, 26); x.fillStyle = '#0B1020'; x.fill();
   x.lineWidth = 6; x.strokeStyle = suit.c; rr(x, 14, 14, CW - 28, CH - 28, 16); x.stroke();
-  x.fillStyle = suit.c; x.font = `40px ${F.num}`; x.fillText(`N.º ${card.n}`, 34, 72);
+  x.fillStyle = suit.c; x.font = `40px ${F.num}`; x.fillText((lang === 'es' ? 'N.º ' : 'No. ') + card.n, 34, 72);
   const [name, sub] = cardTitle(card, lang), NAME = name.toUpperCase();
   x.fillStyle = '#EAEEF7'; const ns = fitFont(x, NAME, F.name, 30, CW - 68); x.font = `${ns}px ${F.name}`; x.fillText(NAME, 34, 112);
   x.font = `12px ${F.mono}`; x.fillStyle = '#9AA4C0';
@@ -167,7 +137,7 @@ export function drawProof(card, lang = 'es', w = CW, h = CH) {
   return c;
 }
 function wrap(x, text, X, Y, maxW, lh, maxLines) {
-  const words = String(text).split(/\s+/); let line = '', n = 0;
+  const words = String(text).split(/\s+/).flatMap((w) => { if (x.measureText(w).width <= maxW) return [w]; const out = []; let a = ''; for (const ch of w) { if (x.measureText(a + ch).width > maxW) { out.push(a); a = ''; } a += ch; } return [...out, a]; }); let line = '', n = 0;   // a hash is longer than a line
   for (const w of words) {
     const t = line ? line + ' ' + w : w;
     if (x.measureText(t).width > maxW && line) { x.fillText(line, X, Y); Y += lh; line = w; if (++n >= maxLines - 1) { /* last line */ } } else line = t;
@@ -249,4 +219,47 @@ function star(x, cx, cy, r) {
   x.beginPath();
   for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5; const rr_ = i % 2 ? r * 0.45 : r; x.lineTo(cx + Math.cos(a) * rr_, cy + Math.sin(a) * rr_); }
   x.closePath(); x.fill();
+}
+
+// ---------- flat pictures of a tabla: the rivals' small ones and the one you can save
+export function drawBean(x, cx, cy, r, turn = 0, corn = false) {   // seen from above; the rivals play with corn, as people do
+  x.save(); x.translate(cx, cy); x.rotate(turn);
+  x.shadowColor = '#0009'; x.shadowBlur = r * 0.5; x.shadowOffsetY = r * 0.22;
+  const g = x.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.08, 0, 0, r * 1.05);
+  g.addColorStop(0, corn ? '#fff0b0' : '#b98566'); g.addColorStop(0.45, corn ? '#f7c948' : '#7c4731'); g.addColorStop(1, corn ? '#c98512' : '#2f140c');
+  x.fillStyle = g; x.beginPath();
+  if (corn) { x.moveTo(0, -r * 0.95); x.bezierCurveTo(r * 0.95, -r * 0.55, r * 0.9, r * 0.75, 0, r * 0.8); x.bezierCurveTo(-r * 0.9, r * 0.75, -r * 0.95, -r * 0.55, 0, -r * 0.95); } else x.ellipse(0, 0, r, r * 0.68, 0, 0, Math.PI * 2);
+  x.fill(); x.shadowColor = 'transparent';
+  if (!corn) { x.fillStyle = '#e2bf9a88'; for (let i = 0; i < 9; i++) { const a = i * 2.399 + turn, d = r * 0.2 + ((i * 37) % 11) / 11 * r * 0.5; x.beginPath(); x.ellipse(Math.cos(a) * d, Math.sin(a) * d * 0.62, r * 0.07, r * 0.05, a, 0, Math.PI * 2); x.fill(); } }
+  x.restore();
+}
+export function drawMini(c, w, h, { tabla, marks, line, deck, imgs }) {   // c: the canvas to draw on, w × h in screen pixels
+  const k = Math.min(3, window.devicePixelRatio || 1); if (c.width !== Math.round(w * k)) { c.width = Math.round(w * k); c.height = Math.round(h * k); }
+  const x = c.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); x.fillStyle = CREAM; x.fillRect(0, 0, w, h);
+  const g = Math.max(1, w * 0.022), cw = (w - g * 5) / 4, ch = (h - g * 5) / 4;
+  tabla.forEach((idx, i) => {
+    const X = g + (i % 4) * (cw + g), Y = g + ((i / 4) | 0) * (ch + g), on = marks.has(i);
+    if (imgs[idx]) drawArt(x, imgs[idx], deck[idx], X, Y, cw, ch); else { x.fillStyle = '#8f99b5'; x.fillRect(X, Y, cw, ch); }
+    if (!on) { x.fillStyle = '#f4eedc9e'; x.fillRect(X, Y, cw, ch); } else drawBean(x, X + cw / 2, Y + ch / 2, Math.min(cw, ch) * 0.36, i * 1.3, true);
+    if (line && line.includes(i)) { x.strokeStyle = '#FF3D8B'; x.lineWidth = Math.max(1.5, w * 0.022); x.strokeRect(X, Y, cw, ch); }
+  });
+}
+export function drawTablaPicture({ tabla, marks, line, deck, imgs, lang, board, head, foot, site }) {   // 1080 × 1350, the size of a tall post
+  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  x.fillStyle = '#070A13'; x.fillRect(0, 0, W, H);
+  const cols = Object.values(SUIT).map((s) => s.c), cell = 30;
+  for (let gy = 0; gy <= H / cell; gy++) for (let gx = 0; gx <= W / cell; gx++) { const d = Math.abs(gx - W / cell / 2) + Math.abs(gy - H / cell / 2); if (Math.floor(d) % 4) continue; x.globalAlpha = 0.34; x.fillStyle = cols[Math.floor(d / 4) % 5]; x.fillRect(gx * cell - 6, gy * cell - 6, 12, 12); }
+  x.globalAlpha = 1;
+  const k = 0.84, bw = 1024 * k, bh = 1434 * k, bx = (W - bw) / 2, by = 24;
+  x.shadowColor = '#000c'; x.shadowBlur = 50; x.shadowOffsetY = 14; x.drawImage(drawBoard(board), bx, by, bw, bh); x.shadowColor = 'transparent'; x.shadowBlur = x.shadowOffsetY = 0;
+  tabla.forEach((idx, i) => {
+    const cw = 211.2 * k, ch = 295.7 * k, X = bx + (512 + ((i % 4) - 1.5) * 226.6) * k - cw / 2, Y = by + (781 + (((i / 4) | 0) - 1.5) * 311) * k - ch / 2, win = line && line.includes(i);
+    x.shadowColor = '#0007'; x.shadowBlur = 8; x.shadowOffsetY = 3; x.drawImage(drawFace(deck[idx], imgs[idx] || new Image(), Math.round(cw * 1.5), Math.round(ch * 1.5), lang), X, Y, cw, ch); x.shadowColor = 'transparent'; x.shadowBlur = x.shadowOffsetY = 0;
+    if (win) { x.strokeStyle = '#FF3D8B'; x.lineWidth = 8; rr(x, X - 3, Y - 3, cw + 6, ch + 6, 15); x.stroke(); }
+    if (marks.has(i)) drawBean(x, X + cw * (0.72 + ((i * 7) % 5) * 0.03), Y + ch * 0.9, 21, i * 1.7);
+  });
+  const y0 = by + bh; x.fillStyle = '#070A13'; x.fillRect(0, y0 + 14, W, H - y0 - 14); x.textBaseline = 'middle'; const ym = (y0 + 14 + H) / 2 - 2;
+  x.fillStyle = '#FF3D8B'; x.font = `72px ${F.num}`; x.fillText(head, 48, ym + 3); const hw = x.measureText(head).width;
+  x.textAlign = 'right'; x.fillStyle = '#EAEEF7'; const fs = fitFont(x, foot, F.mono, 23, W - 48 * 2 - hw - 40, '600'); x.font = `600 ${fs}px ${F.mono}`; x.fillText(foot, W - 48, ym - 18); x.fillStyle = '#F5B83D'; x.font = `600 23px ${F.mono}`; x.fillText(site, W - 48, ym + 20);
+  x.textAlign = 'left'; x.textBaseline = 'alphabetic'; return c;
 }

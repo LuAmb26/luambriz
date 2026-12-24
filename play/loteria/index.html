@@ -5,118 +5,182 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070A13">
 <title>Lotería de bloques · Lu Ambriz</title>
-<meta name="description" content="Lu Ambriz's work as a lotería deck: 95 cards, one for every work on her site, with each card's on-chain proof. Real Bitcoin blocks can call the cards.">
+<meta name="description" content="Lu Ambriz's work as a lotería deck: one card for every work, with its on-chain proof on the back. Play against rival nodes, or let real Bitcoin blocks call the cards.">
 <link rel="icon" type="image/png" href="../../favicon.png">
 <link rel="stylesheet" href="../shared/shell.css">
 <style>
+:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
 #scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
-#caller{top:clamp(80px,14vh,160px);left:70.5%;right:max(14px,2vw);max-width:440px;opacity:0;transform:translateY(8px);text-shadow:0 1px 12px #070A13}
-#caller.on{opacity:1;transform:none;transition:opacity .5s .55s,transform .5s .55s}
-#cnum{font:600 12px var(--f-mono);color:var(--rosa);letter-spacing:.06em;text-transform:uppercase}
-#cname{font:clamp(32px,4.2vw,56px)/.98 var(--f-marq);margin:6px 0 4px;text-transform:uppercase;letter-spacing:.01em;text-wrap:balance}
-#csub{color:var(--fg2);margin:0 0 10px;font-size:15px}
-#csub:empty,#crec:empty,#cblock:empty{display:none}
-#cfacts{font:13px/1.55 var(--f-mono);color:var(--fg);margin:0}
-#crec{display:inline-block;margin:10px 0 0;padding:6px 10px;border:1px solid #F5B83D55;border-radius:999px;font-size:13px;color:var(--wit)}
-#cblock{font:12px var(--f-mono);color:var(--mute);margin-top:10px}
-#bl{left:max(14px,2vw);bottom:max(14px,calc(2vh + env(safe-area-inset-bottom,0px)));display:flex;flex-direction:column;gap:8px;align-items:flex-start;max-width:min(560px,48vw)}
-#bl .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-#optT{display:none}
-#bl.compact .row,#bl.compact #hint{display:none} #bl.compact .row.cnt{display:flex} #bl.compact #optT{display:inline-flex}
-#bl.compact.open{background:#070A13f2;border:1px solid var(--line2);border-radius:16px;padding:12px;z-index:9;max-width:min(560px,calc(100% - 28px));max-height:calc(100% - 100px);overflow-y:auto;overscroll-behavior:contain}
-#bl.compact.open .row{display:flex} #bl.compact.open #hint{display:block}
-.seg{display:inline-flex;background:#0A0E1Acc;border:1px solid var(--line);border-radius:999px;padding:3px}
-.seg button,.tog{min-height:34px;padding:0 12px;border-radius:999px;font-size:13px;color:var(--fg2);white-space:nowrap}
-.seg button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
-.tog{border:1px solid var(--line);background:#0A0E1Acc}
-.tog[aria-pressed=true]{color:var(--fg);border-color:var(--fg2)}
-#count{font:600 12px var(--f-mono);color:var(--fg)}
-#hint,#modeNote{font-size:13px;color:var(--mute);margin:0;max-width:46ch}
-#modeNote:empty{display:none}
-#lot{right:max(16px,2vw);bottom:max(48px,calc(5vh + env(safe-area-inset-bottom,0px)));min-height:64px;padding:0 28px;border-radius:999px;background:var(--rosa);color:var(--ink);font:28px/1 var(--f-marq);letter-spacing:.02em;box-shadow:0 10px 30px #ff3d8b44}
+.pbar{background:none}.pbar .ptitle{visibility:hidden}.pbar .pback,.pchip{background:#0A0E1Af0}
+
+/* the call: what the card is, in the free column beside the held card */
+#caller{top:var(--cy,84px);left:calc(100% - var(--pad,20px) - var(--col,300px));right:var(--pad,20px);opacity:0;visibility:hidden;transform:translateY(8px);text-shadow:0 1px 10px #05060c,0 0 2px #05060c}
+#caller.on{opacity:1;visibility:visible;transform:none;transition:opacity .5s .5s,transform .5s .5s}
+#cnum{font:600 12px/1.4 var(--f-mono);color:#ff6ba5;letter-spacing:.06em;text-transform:uppercase}
+#cname{font:clamp(28px,min(4vw,6.6vh),56px)/.98 var(--f-marq);margin:5px 0 4px;text-transform:uppercase;letter-spacing:.01em;text-wrap:balance;overflow-wrap:anywhere}
+#cname.long{font-size:clamp(24px,min(2.9vw,4.8vh),42px)}
+#caller p{margin:0}
+#csub{color:var(--fg2);font-size:15px}
+#cfacts{font:13px/1.5 var(--f-mono);color:var(--fg);margin-top:6px!important}
+#cnote{margin-top:10px!important;font-size:15px;line-height:1.45;color:var(--cream);max-width:44ch}
+#crec{display:inline-block;margin-top:10px!important;padding:5px 11px;border:1px solid #F5B83D66;border-radius:14px;background:#05060c99;font-size:13px;color:var(--wit)}
+#cblock{font:12px var(--f-mono);color:var(--fg2);margin-top:8px}
+#csub:empty,#crec:empty,#cblock:empty,#cnote:empty,#cfacts:empty{display:none}
+#chave{display:block;margin-top:12px;min-height:38px;padding:0 16px;border-radius:999px;background:var(--utxo);color:#04140a;font-weight:600;font-size:14px;text-shadow:none;animation:have 1.1s 3}
+#chave.done{background:#0A0E1Acc;color:var(--utxo);border:1px solid #3DDC8466;cursor:default;animation:none}
+@keyframes have{50%{box-shadow:0 0 0 9px #3DDC8433}}
+#strip{margin-top:14px}#strip span{display:block;font:12px var(--f-mono);color:var(--fg2);margin-bottom:6px}
+#stripB{display:flex;gap:7px}
+.mini{flex:0 1 52px;border-radius:5px;overflow:hidden;opacity:.86;transition:transform .2s,opacity .2s}.mini canvas{display:block;width:100%;height:auto}.mini:hover,.mini:focus-visible{opacity:1;transform:translateY(-3px)}.mini.mine{outline:2px solid var(--utxo);outline-offset:1px}
+
+#caller.f1 #cnote,#caller.f2 #cblock,#caller.f3 #crec,#caller.f4 #strip,#caller.f5 #cfacts{display:none!important}
+
+/* the rivals, the hint and the button */
+#br{position:fixed;z-index:5;right:var(--pad,20px);bottom:calc(114px + var(--sab));display:flex;flex-direction:column;align-items:flex-end;gap:12px}#br .ui{position:static}
+#rivals{display:flex;gap:12px}
+.rv{width:82px;text-align:center;font:600 12px/1.35 var(--f-mono);color:var(--fg2)}
+.rv canvas{display:block;width:82px;height:100px;border-radius:6px;box-shadow:0 0 0 1px #0006,0 8px 18px #0008;margin-bottom:6px;transition:box-shadow .3s}
+.rv b,.rv span{display:block;font-weight:600}.rv b{color:var(--fg)}
+.rv.near span{color:#ff8fbb}.rv.near canvas{animation:near 1.4s infinite}.rv.won canvas{box-shadow:0 0 0 2px var(--rosa),0 0 24px #ff3d8b88}.rv.won span{color:var(--wit)}
+@keyframes near{50%{box-shadow:0 0 0 3px #ff3d8b99,0 0 20px #ff3d8b77}}
+#near{margin:0;max-width:min(var(--col,320px),340px);padding:6px 12px;border-radius:12px;background:#0A0E1Ae6;text-align:center;font-size:14px;line-height:1.35;color:var(--fg);text-wrap:balance}
+#near:empty{display:none}#near.go{color:var(--utxo);font-weight:600}
+#lot{right:var(--pad,20px);bottom:calc(max(36px,4vh) + var(--sab));min-height:64px;padding:0 28px;border-radius:999px;background:var(--rosa);color:var(--ink);font:28px/1 var(--f-marq);letter-spacing:.02em;box-shadow:0 10px 30px #ff3d8b44}
+#lot.over{background:var(--cream)}
 #lot.ready{animation:ready 1s infinite}
 #lot.no{animation:no .5s}
 @keyframes ready{50%{transform:scale(1.07);box-shadow:0 0 0 10px #ff3d8b33,0 10px 40px #ff3d8b99}}
 @keyframes no{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
-#nextblock{right:max(16px,2vw);bottom:calc(max(48px,5vh) + 76px)}
-#win{inset:0;display:grid;place-items:center;pointer-events:none;opacity:0;visibility:hidden;z-index:6}
+
+/* the controls */
+#bl{left:var(--pad,20px);bottom:calc(max(16px,2vh) + var(--sab));width:var(--col,320px);display:flex;flex-direction:column;gap:9px;align-items:flex-start}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#mainctl{display:flex;flex-direction:column;gap:9px;align-items:flex-start}
+.seg{display:inline-flex;flex-wrap:wrap;background:#0A0E1Ae6;border:1px solid var(--line);border-radius:22px;padding:3px}
+.seg button,.tog{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 13px;border-radius:999px;font-size:13px;color:var(--fg2);white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+.seg button.done::after{content:"✓";color:var(--utxo);font-weight:600}.seg button.done[aria-pressed=true]::after{color:#0a7a3d}
+.tog{border:1px solid var(--line2);background:#0A0E1Ae6}.tog:hover{border-color:var(--fg2);color:var(--fg)}
+.tog[aria-pressed=true]{color:var(--fg);border-color:var(--utxo);box-shadow:inset 0 0 0 1px var(--utxo)}
+.tog small{font:600 12px var(--f-mono);color:var(--wit)}
+.tog:disabled{opacity:.5;cursor:default}
+.cnt{gap:4px 12px}#count{font:600 12px var(--f-mono);color:var(--fg);text-shadow:0 1px 6px #05060c}#score,#paceT{font:12px var(--f-mono);color:var(--fg2);text-shadow:0 1px 6px #05060c}#score:empty,#paceT:empty{display:none}
+#pace{width:min(100%,250px);height:3px;border-radius:3px;background:#ffffff24;overflow:hidden}#pace i{display:block;height:100%;background:var(--utxo);transform:scaleX(0);transform-origin:0 50%;transition:transform .22s linear}
+#opts{left:var(--pad,20px);bottom:calc(70px + var(--sab));width:min(430px,calc(100% - 2*var(--pad,20px)));max-height:calc(100% - 140px - var(--sab));overflow-y:auto;overscroll-behavior:contain;background:#0A0E1Af7;border:1px solid var(--line2);border-radius:18px;padding:16px 16px 18px;z-index:12;box-shadow:0 20px 60px #000a}
+#opts h2{margin:0;font-size:17px;font-weight:600}#opts .oh{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}#optX{width:40px;height:40px;border-radius:50%;border:1px solid var(--line2);font-size:18px}
+.og{margin-top:12px}.og>span,#mainctl .lb{display:block;font:12px var(--f-mono);color:var(--mute);margin-bottom:6px}
+#blMain #mainctl .lb{display:none}#optMain #mainctl{gap:12px}#optBtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}#optBtns:empty{display:none}
+#hint,#modeNote{font-size:13px;line-height:1.5;color:var(--fg2);margin:14px 0 0}#modeNote:empty{display:none}
+#nextblock{left:50%;transform:translateX(-50%);bottom:calc(16px + var(--sab))}
+
+/* a rival calls lotería */
+#rwin{top:calc(66px + var(--sat));left:50%;transform:translate(-50%,-14px);opacity:0;visibility:hidden;display:flex;gap:14px;align-items:center;background:#0A0E1Af7;border:1px solid var(--rosa);border-radius:16px;padding:10px 12px;z-index:11;max-width:min(470px,calc(100% - 20px));box-shadow:0 14px 50px #000b;transition:opacity .3s,transform .3s,visibility .3s}
+#rwin.on{opacity:1;visibility:visible;transform:translate(-50%,0)}
+#rwin canvas{flex:none;width:74px;height:90px;border-radius:6px}#rwin b{display:block;font:24px/1.05 var(--f-marq);letter-spacing:.01em;text-transform:uppercase;margin-bottom:4px}#rwin span{display:block;font-size:14px;line-height:1.4;color:var(--fg2)}
+#rwinX{flex:none;align-self:flex-start;width:36px;height:36px;border-radius:50%;border:1px solid var(--line2);font-size:17px}
+
+/* you call lotería: the winning cards line up in the middle, in their own colors */
+#win{inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:14px;padding:calc(62px + var(--sat)) max(16px,4vw) calc(26px + var(--sab));justify-items:center;text-align:center;pointer-events:none;opacity:0;visibility:hidden;z-index:14;transition:opacity .45s,visibility .45s}
 #win.on{opacity:1;visibility:visible}
-#win div{text-align:center}
-#win h2{margin:0;font:clamp(64px,13vw,170px)/.9 var(--f-marq);color:var(--cream);text-shadow:0 0 30px #ff3d8b,0 6px 0 #ff3d8b}
-#win p{margin:14px 0 0;font:14px var(--f-mono);color:var(--fg)}
-#win p:empty{display:none}
-#win .acts{display:flex;gap:10px;justify-content:center;margin-top:20px;pointer-events:auto}
-#deckview{position:fixed;inset:0;z-index:25;background:#070A13f7;padding:calc(72px + env(safe-area-inset-top,0px)) max(16px,3vw) 30px;overflow-y:auto;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}
+#win h2{margin:0;font:clamp(54px,min(12vw,15vh),150px)/.92 var(--f-marq);color:var(--cream);text-shadow:0 0 34px #ff3d8b,0 5px 0 #ff3d8b}
+#winplace{display:inline-block;margin:8px 0 0;font:24px/1.2 var(--f-marq);letter-spacing:.03em;text-transform:uppercase;color:var(--fg2)}#winplace[data-p="1"]{color:var(--wit)}
+#winplace:empty{display:none}
+#winmid{width:min(1100px,100%);height:100%;min-height:0}
+#wininfo{margin:0 0 14px;font:14px/1.5 var(--f-mono);color:var(--fg)}
+#win .acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;pointer-events:auto}#win .pbtn:not(.primary){background:#0A0E1Ae6}
+body.winning #caller,body.winning #bl,body.winning #rivals,body.winning #near,body.winning #lot,body.winning #nextblock{opacity:0!important;pointer-events:none;visibility:hidden}
+
+/* the deck and the album */
+#deckview{position:fixed;inset:0;z-index:25;background:#070A13f7;padding:calc(72px + var(--sat)) max(16px,3vw) 30px;overflow-y:auto;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}
 #deckview.on{opacity:1;visibility:visible}
-#deckview header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+#deckview header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
 #deckview h2{margin:0 auto 0 0;font:34px var(--f-marq);text-transform:uppercase}
-#dnote{color:var(--mute);font-size:13px;margin:0 0 16px;max-width:80ch}
-#dfilters{display:flex;gap:6px;flex-wrap:wrap}
-#dfilters button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);color:var(--fg2);font-size:13px}
+#deckview p{color:var(--fg2);font-size:14px;line-height:1.5;margin:0 0 8px;max-width:86ch}
+#dfilters{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 16px}
+#dfilters button{min-height:38px;padding:0 13px;border-radius:999px;border:1px solid var(--line);color:var(--fg2);font-size:13px}
 #dfilters button[aria-pressed=true]{border-color:var(--suit);color:var(--fg);box-shadow:inset 0 -3px 0 var(--suit)}
-#dfilters span{font:12px var(--f-mono);opacity:.7}
+#dfilters span{font:12px var(--f-mono);color:var(--mute)}
 #dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
-.dcard{padding:0;border-radius:10px;overflow:hidden;transition:transform .2s}
+.dcard{position:relative;padding:0;border-radius:10px;transition:transform .2s}
 .dcard:hover{transform:translateY(-3px)}
-.dcard canvas{width:100%;height:auto;display:block}
+.dcard canvas{width:100%;height:auto;display:block;border-radius:10px}
 .dcard.called{outline:2px solid var(--utxo);outline-offset:2px}
+.bean{position:absolute;right:9%;bottom:15%;width:24px;height:17px;border-radius:50%;background:radial-gradient(circle at 34% 30%,#d6a482,#7c4731 46%,#2f140c);box-shadow:0 3px 6px #0008;transform:rotate(-24deg)}
+.ppanel .tag.got{border-color:#3DDC8466;color:var(--utxo)}
+#intro::before{background:linear-gradient(90deg,#070A13fa 0,#070A13f0 52%,#070A1385 78%,#070A1359 100%)}@media (max-width:900px){#intro::before{background:linear-gradient(180deg,#070A13b8 0,#070A13f0 24%,#070A13f2 100%)}}
 #suits{display:flex;gap:6px;margin:4px 0 0}
 #suits i{width:26px;height:6px;border-radius:3px}
-@media (max-width:760px){
-  #caller{left:12px;right:12px;max-width:none;top:calc(56px + env(safe-area-inset-top,0px));bottom:auto;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;background:#070A13d9;border:1px solid var(--line);border-radius:14px;padding:8px 12px}
-  #cname{font-size:24px;margin:0;order:-1;flex:1 1 100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} #cnum{font-size:11px} #csub,#cfacts,#crec,#cblock{display:none}
-  #bl{left:12px;right:auto;max-width:calc(100% - 24px);gap:10px} #bl .row{display:none} #bl .row.cnt{display:flex} #optT{display:inline-flex}
-  #bl.open{right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));background:#070A13f2;border:1px solid var(--line2);border-radius:16px;padding:12px;z-index:9;max-height:calc(100% - 160px);overflow-y:auto;overscroll-behavior:contain}
-  #bl.open .row{display:flex} #bl.open .opt{display:inline-flex}
-  #hint{display:none} #lot{min-height:58px;font-size:24px;padding:0 20px}
-  #bl .opt{display:none}
-}
-/* portrait tablets: the papel picado hangs behind the caller, so it gets a backing */
-@media (min-width:761px) and (orientation:portrait){
-  #caller{background:#070A13d9;border:1px solid var(--line);border-radius:14px;padding:10px 14px}
-  #cname{font-size:clamp(26px,3.6vw,40px)}
-}
-/* landscape phones: wide but short, so the controls fold into Opciones like on a phone */
-@media (min-width:761px) and (max-height:520px){
-  #caller{top:calc(60px + env(safe-area-inset-top,0px))} #cname{font-size:30px} #cfacts,#crec,#cblock,#csub{display:none}
-  #bl{max-width:min(560px,58vw)} #bl .row{display:none} #bl .row.cnt{display:flex} #optT{display:inline-flex} #bl .opt{display:none}
-  #bl.open{background:#070A13f2;border:1px solid var(--line2);border-radius:16px;padding:12px;z-index:9;max-height:calc(100% - 80px);overflow-y:auto;overscroll-behavior:contain}
-  #bl.open .row{display:flex} #bl.open .opt{display:inline-flex}
-  #hint{display:none} #lot{min-height:54px;font-size:22px;padding:0 18px;bottom:max(16px,calc(4vh + env(safe-area-inset-bottom,0px)))}
-  #nextblock{bottom:calc(max(16px,4vh) + 64px)}
-}
+
+/* photo and exhibition */
+#shot{position:fixed;z-index:16;left:0;right:0;bottom:calc(max(24px,3vh) + var(--sab));display:flex;justify-content:center;gap:10px}#shot .pbtn:not(.primary){background:#0A0E1Acc}
+body.exhibit:not(.stir) .pbar,body.exhibit:not(.stir) #bl,body.exhibit #lot,body.exhibit #chave,body.exhibit #win .acts{opacity:0;pointer-events:none}body.exhibit:not(.stir),body.exhibit:not(.stir) #scene{cursor:none!important}
+
+@media (max-width:760px){body.reading #caller,body.reading #bl,body.reading #rivals,body.reading #near,body.reading #lot{opacity:0!important;pointer-events:none;visibility:hidden}}
+/* tall screens (phones, tablets held upright): the held card at the left, the call at its right, the tabla below */
+.tall #caller{left:calc(var(--pad) + var(--cw) + 14px);right:12px;height:var(--ch);display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;overflow:hidden}
+.tall #caller>*{flex:none;max-width:100%}.tall #cnum{font-size:12px;letter-spacing:.02em}.tall #cname{font-size:clamp(21px,min(7vw,3.5vh),46px);margin:0;padding:.1em 0 .06em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.tall #cname.long{font-size:clamp(18px,min(5.6vw,2.8vh),38px)}
+.tall #csub{font-size:13px}.tall #cfacts{font-size:12px;line-height:1.4;margin-top:2px!important;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.tall:not(.tab) #cnote,.tall:not(.tab) #crec,.tall:not(.tab) #cblock{display:none}.tab #caller{left:calc(var(--pad) + var(--cw) + 34px)}.tab .mini{flex-basis:46px}
+.tall #chave{margin-top:6px;min-height:36px;padding:0 13px;font-size:13px}
+.tall #strip{margin-top:auto;padding-top:6px;width:100%}.tall #strip span{display:none}.tall .mini{flex:0 1 36px}
+.tall #bl,.short #bl{width:auto;gap:6px;bottom:calc(10px + var(--sab))}.tall #bl .row,.short #bl .row{gap:2px 8px}.tall #score,.short #score{display:none}
+.tall #pace,.short #pace{width:92px}.tall #paceT,.short #paceT{display:none}
+.tall #lot,.short #lot{min-height:56px;font-size:23px;padding:0 18px;bottom:calc(10px + var(--sab))}
+.tall #br,.short #br{display:contents}.tall #br .ui,.short #br .ui{position:fixed}
+.tall #rivals,.short #rivals{bottom:calc(10px + var(--sab));right:auto;left:calc(50% - 6px);transform:translateX(-50%);gap:9px}.tall .rv,.short .rv{width:40px;font-size:12px;letter-spacing:-.03em}.tall .rv canvas,.short .rv canvas{width:40px;height:49px;margin-bottom:2px;border-radius:4px}.tall .rv b,.short .rv b{display:none}.tall .rv span,.short .rv span{white-space:nowrap}
+.tall #near,.short #near{right:auto;left:50%;transform:translateX(-50%);width:max-content;bottom:calc(84px + var(--sab));max-width:calc(100% - 24px);font-size:13px;padding:4px 12px}
+.tall #opts,.short #opts{left:10px;right:10px;width:auto;bottom:calc(10px + var(--sab));max-height:calc(100% - 74px - var(--sat))}
+.tall #nextblock,.short #nextblock{bottom:calc(104px + var(--sab))}
+.tall #rwin{top:calc(58px + var(--sat));width:calc(100% - 20px)}
+.tall #win{gap:10px;padding-top:calc(60px + var(--sat))}.tall #win h2{font-size:clamp(54px,18vw,130px)}
+.small #cfacts,.small #strip,.small #count span{display:none}.small #win .pbtn{padding:0 15px;font-size:14px}.small #rivals{gap:6px}.small .rv,.small .rv canvas{width:32px}.small .rv canvas{height:39px}@media (max-width:350px){.small #rivals{gap:5px}.small .rv,.small .rv canvas{width:28px}.small .rv canvas{height:34px}}.small #lot{padding:0 13px;font-size:20px}
+/* landscape phones */
+.short #caller{overflow:hidden}.short #cname{font-size:26px}.short #cname.long{font-size:20px}.short #cnote,.short #crec,.short #cblock,.short #csub{display:none}.short #cfacts{font-size:12px}.short #strip{margin-top:8px}.short #strip span{display:none}.short .mini{flex-basis:34px}.short #chave{margin-top:8px}
+.short #rivals{left:auto;right:var(--pad);bottom:calc(74px + var(--sab));transform:none}.short .rv,.short .rv canvas{width:36px}.short .rv canvas{height:44px}.short #near{display:none}
+.short #win{padding:50px 16px 12px;gap:14px;grid-template-columns:auto minmax(0,1fr) 190px;grid-template-rows:minmax(0,1fr);align-items:center}.short #win h2{font-size:52px}.short #win .acts{flex-direction:column}.short #wininfo{font-size:13px;margin-bottom:8px}.short #win .pbtn{min-height:42px;padding:0 12px}
+@media (max-width:1180px){#bl .seg button,#bl .tog{padding:0 9px}#bl .row{gap:6px}}
+/* wide but not tall: the note and the records give way to the tabla */
+@media (min-width:761px) and (max-height:800px){#cnote{font-size:14px;margin-top:6px!important}#crec{margin-top:7px!important}#strip{margin-top:9px}.mini{flex-basis:42px}#rivals{gap:9px}.rv,.rv canvas{width:66px}.rv canvas{height:80px}}
+@media (min-width:761px) and (max-height:680px){.rv span{display:none}}
 </style>
 <script type="importmap">{"imports":{"three":"../three/build/three.webgpu.js","three/webgpu":"../three/build/three.webgpu.js","three/tsl":"../three/build/three.tsl.js","three/addons/":"../three/examples/jsm/"}}</script>
 </head>
 <body>
+<main>
 <canvas id="scene" role="img" aria-label="Una mesa de lotería con tu tabla de 16 obras de Lu Ambriz, la baraja, frijoles y papel picado."></canvas>
 <div id="say" class="sr" aria-live="polite"></div>
 
 <section id="caller" class="ui">
-  <div id="cnum"></div><h2 id="cname"></h2><p id="csub"></p><p id="cfacts"></p><p id="crec"></p><div id="cblock"></div>
+  <div id="cnum"></div><h2 id="cname"></h2><p id="csub"></p><p id="cfacts"></p><p id="cnote"></p><p id="crec"></p><div id="cblock"></div>
+  <button id="chave" hidden></button>
+  <div id="strip" hidden><span id="stripT"></span><div id="stripB"></div></div>
 </section>
 
 <section id="bl" class="ui">
-  <div class="row cnt"><button class="tog" id="optT" data-t="opts" aria-expanded="false" aria-controls="bl">Opciones</button><span id="count"></span></div>
-  <div class="row">
-    <div class="seg" role="group" id="modebox" aria-label="Modo"><button data-mode="cantina" data-t="cantina">Cantina</button><button data-mode="bloque" data-t="bloque">Bloques</button></div>
-    <div class="seg" id="speedbox" role="group" aria-label="Velocidad"><button data-speed="slow" data-t="slow">Lento</button><button data-speed="normal" data-t="normal">Normal</button><button data-speed="fast" data-t="fast">Rápido</button></div>
-  </div>
-  <div class="row"><div class="seg" role="group" id="patbox" aria-label="Figura"><button data-pat="linea" data-t="linea">Línea</button><button data-pat="esquinas" data-t="esquinas">Esquinas</button><button data-pat="centro" data-t="centro">Centro</button><button data-pat="llena" data-t="llena">Llena</button></div></div>
-  <div class="row">
-    <button class="tog" id="newt" data-t="newt">Nueva tabla</button>
-    <button class="tog" id="full" data-t="full" aria-pressed="false">Baraja completa (95)</button>
-    <button class="tog opt" id="auto" data-t="auto" aria-pressed="false">Frijol solo</button>
-    <button class="tog opt" id="voice" data-t="voice" aria-pressed="false">Voz</button>
-    <button class="tog" id="deckbtn" data-t="deck">La baraja</button>
-    <button class="tog opt" id="photo" data-t="photo">Foto</button>
-  </div>
+  <div class="row cnt"><span id="count"></span><span id="score"></span><span id="paceT"></span></div>
+  <div id="pace" aria-hidden="true"><i></i></div>
+  <div id="blMain"><div id="mainctl">
+    <div><span class="lb" data-t="lMode">Quién canta</span><div class="seg" role="group" data-tl="lMode"><button data-mode="cantina" data-t="cantina">Cantina</button><button data-mode="bloque" data-t="bloque">Bloques</button></div></div>
+    <div><span class="lb" data-t="lPat">Figura</span><div class="seg" role="group" data-tl="lPat"><button data-pat="linea" data-t="linea">Línea</button><button data-pat="esquinas" data-t="esquinas">Esquinas</button><button data-pat="centro" data-t="centro">Centro</button><button data-pat="llena" data-t="llena">Llena</button></div></div>
+  </div></div>
+  <div class="row" id="blBtns"><button class="tog" id="newt" data-t="newt">Nueva tabla</button><button class="tog" id="deckbtn"><span data-t="deck">La baraja</span> <small id="albumN"></small></button><button class="tog" id="optT" data-t="opts" aria-expanded="false" aria-controls="opts">Opciones</button></div>
+</section>
+
+<section id="opts" class="ui" role="dialog" aria-labelledby="optH" hidden>
+  <div class="oh"><h2 id="optH" data-t="opts">Opciones</h2><button id="optX" aria-label="Cerrar">×</button></div>
+  <div id="optMain" class="og"></div>
+  <div class="og" id="speedbox"><span data-t="lSpeed">Velocidad</span><div class="seg" role="group" data-tl="lSpeed"><button data-speed="slow" data-t="slow">Lento</button><button data-speed="normal" data-t="normal">Normal</button><button data-speed="fast" data-t="fast">Rápido</button></div></div>
+  <div class="og"><span data-t="lRiv">Nodos rivales</span><div class="seg" role="group" data-tl="lRiv"><button data-riv="0">0</button><button data-riv="1">1</button><button data-riv="2">2</button><button data-riv="3">3</button></div></div>
+  <div class="og"><span data-t="lMore">Ayudas y baraja</span><div class="row"><button class="tog" id="auto" data-t="auto" aria-pressed="false">Frijol solo</button><button class="tog" id="voice" data-t="voice" aria-pressed="false">Voz del cantor</button><button class="tog" id="full" data-t="full" aria-pressed="false">Baraja completa</button><button class="tog" id="photo" data-t="photo">Quitar botones</button></div></div>
+  <div id="optBtns"></div>
   <p id="hint"></p><p id="modeNote"></p>
 </section>
 
+<div id="br"><div id="rivals" class="ui" role="group" hidden></div><p id="near" class="ui" role="status"></p></div>
 <button id="lot" class="ui" data-t="lot">¡Lotería!</button>
 <button id="nextblock" class="ui tog" hidden data-t="nextblock">+1 bloque (sim.)</button>
-<div id="win" class="ui"><div><h2>¡LOTERÍA!</h2><p id="winblock"></p><div class="acts"><button class="pbtn primary" id="again">Otra partida</button></div></div></div>
+
+<div id="rwin" class="ui" role="status"><canvas aria-hidden="true"></canvas><div><b></b><span></span></div><button id="rwinX" data-tl="close" aria-label="Cerrar">×</button></div>
+<div id="win" class="ui"><div><h2>¡LOTERÍA!</h2><p id="winplace"></p></div><div id="winmid"></div><div><p id="wininfo" role="status"></p><div class="acts"><button class="pbtn primary" id="again">Otra partida</button><button class="pbtn" id="winsave">Guardar mi tabla</button><button class="pbtn" id="wintable">Ver la mesa</button></div></div></div>
 
 <section class="pstart" id="intro" style="background-image:url(../posters/loteria.webp)">
   <div class="card"><div class="inner">
@@ -133,12 +197,16 @@
   </div></div>
 </section>
 
-<section id="deckview" aria-label="La baraja">
-  <header><h2 data-t="deck">La baraja</h2><div id="dfilters"></div><button class="pbtn sm" id="dclose" data-t="close">Cerrar</button></header>
-  <p id="dnote"></p>
+<section id="deckview" data-tl="deck" aria-label="La baraja">
+  <header><h2 data-t="deck">La baraja</h2><button class="pbtn sm" id="dclose" data-t="close">Cerrar</button></header>
+  <p id="dnote"></p><p id="albumNote"></p>
+  <div id="dfilters"></div>
+  <p id="dempty" role="status"></p>
   <div id="dgrid"></div>
 </section>
+<div id="shot" hidden><button class="pbtn primary" id="shSave">Guardar foto</button><button class="pbtn" id="shOut" data-t="close">Cerrar</button></div>
 
+</main>
 <script type="module">
 import('./main.js').catch((e) => {
   const d = document.getElementById('go'); d.textContent = document.documentElement.lang === 'en' ? 'Could not start' : 'No se pudo iniciar'; d.disabled = true;

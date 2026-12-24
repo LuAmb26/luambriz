@@ -38,7 +38,9 @@ small{display:block;margin-top:34px;color:#8F99B5;font-family:ui-monospace,Menlo
 (function () {
   var p = location.pathname, b = '/luambriz/'; document.getElementById('u').textContent = p;
   if (p.indexOf(b) !== 0) return;
-  var r = decodeURIComponent(p.slice(b.length)).replace(/\/+$/, ''), es = /^es(\/|$)/.test(r); if (es) r = r.replace(/^es\/?/, '');
+  var r; try { r = decodeURIComponent(p.slice(b.length)); } catch (e) { return; }
+  r = r.replace(/\/+$/, '').replace(/\.html$/, ''); var es = /^es(\/|$)/.test(r); if (es) r = r.replace(/^es\/?/, '');
+  r = r.replace(/^w\//, 'w-').replace(/^w$/, 'work');   /* /w/stamp-434095/ and mistyped works: the site opens the work, or says it isn't there */
   if (/^(home|work|story|physical|onchain|collect|contact|events|pieces|cv|proof|other|oa)$/.test(r) || /^(w|ev|g)-[A-Za-z0-9_.\-]+$/.test(r) || /^contact-[a-z]+$/.test(r))
     location.replace('https://luambriz.ar.io/#' + (es ? 'es.' : '') + r);
 })();

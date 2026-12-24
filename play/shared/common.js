@@ -270,3 +270,27 @@ export function dateEs(d, lang = 'es') {
   if (!d) return '—'; if (/^\d{4}$/.test(d)) return d; if (/^\d{4}-\d{2}$/.test(d)) { const [y, m] = d.split('-'); return new Date(+y, +m - 1, 1).toLocaleDateString(lang === 'es' ? 'es-MX' : 'en-US', { month: 'short', year: 'numeric' }); }
   const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString(lang === 'es' ? 'es-MX' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
 }
+
+// ---------- the current frame as a picture. The canvas is copied; where a browser won't copy a WebGPU canvas, the frame is drawn once more into a texture and read back.
+export async function grabFrame(THREE, renderer, post) {
+  const cv = renderer.domElement, w = cv.width, h = cv.height, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = w; c.height = h;
+  post.render(); x.drawImage(cv, 0, 0);
+  const s = x.getImageData(0, h >> 1, w, 1).data; for (let i = 3; i < s.length; i += 4) if (s[i]) return c;
+  const rt = new THREE.RenderTarget(w, h); renderer.setRenderTarget(rt); post.render(); renderer.setRenderTarget(null);
+  const px = await renderer.readRenderTargetPixelsAsync(rt, 0, 0, w, h); rt.dispose();
+  const gpu = renderer.backend.isWebGPUBackend, row = w * 4, im = x.createImageData(w, h);   // WebGPU starts at the top row, WebGL at the bottom one
+  for (let y = 0; y < h; y++) { const o = (gpu ? y : h - 1 - y) * row; im.data.set(px.subarray(o, o + row), y * row); }
+  for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255;
+  x.putImageData(im, 0, 0); return c;
+}
+
+// ---------- save a canvas as an image: the share sheet on phones and tablets, a download elsewhere. true = saved or shared, null = cancelled
+export async function saveImage(c, name, title) {
+  let blob = null; try { blob = await new Promise((r) => c.toBlob(r, 'image/png')); } catch (e) { return false; }
+  if (!blob) return false;
+  if (COARSE && navigator.canShare) {
+    try { const f = new File([blob], name, { type: 'image/png' }); if (navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title }); return true; } }
+    catch (e) { if (e && e.name === 'AbortError') return null; }   // not allowed here: download instead
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000); return true;
+}

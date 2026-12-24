@@ -35,8 +35,8 @@ export const store = LS;
 
 // ---------- words the frame needs in both languages
 const W = {
-  es: { back: 'Lu Ambriz', backFull: 'Volver a luambriz.ar.io', lang: 'EN', langL: 'English', soundOn: 'Sonido activado', soundOff: 'Sonido apagado', motionOn: 'Pausar movimiento', motionOff: 'Reanudar movimiento', help: 'Cómo se juega', close: 'Cerrar', next: 'Siguiente', done: 'Entendido', skip: 'Saltar', toWork: 'Ver en Work →', live: 'En vivo', snapshot: 'Instantánea' },
-  en: { back: 'Lu Ambriz', backFull: 'Back to luambriz.ar.io', lang: 'ES', langL: 'Español', soundOn: 'Sound on', soundOff: 'Sound off', motionOn: 'Pause motion', motionOff: 'Resume motion', help: 'How to play', close: 'Close', next: 'Next', done: 'Got it', skip: 'Skip', toWork: 'View on Work →', live: 'Live', snapshot: 'Snapshot' },
+  es: { back: 'Lu Ambriz', backFull: 'Volver a luambriz.ar.io', lang: 'EN', langL: 'English', soundOn: 'Sonido activado', soundOff: 'Sonido apagado', motionOn: 'Pausar movimiento', motionOff: 'Reanudar movimiento', help: 'Cómo se juega', close: 'Cerrar', next: 'Siguiente', done: 'Entendido', skip: 'Saltar', toWork: 'Ver en Work →', live: 'En vivo', snapshot: 'Instantánea', expand: 'Ver más', shrink: 'Ver menos' },
+  en: { back: 'Lu Ambriz', backFull: 'Back to luambriz.ar.io', lang: 'ES', langL: 'Español', soundOn: 'Sound on', soundOff: 'Sound off', motionOn: 'Pause motion', motionOff: 'Resume motion', help: 'How to play', close: 'Close', next: 'Next', done: 'Got it', skip: 'Skip', toWork: 'View on Work →', live: 'Live', snapshot: 'Snapshot', expand: 'Show more', shrink: 'Show less' },
 };
 const ICON = {
   back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
@@ -57,10 +57,10 @@ export function mountBar({ title, lang, onLang, onSound, onMotion, onHelp, extra
   document.body.classList.toggle('still', st.still);
   const render = () => {
     const w = W[st.lang];
-    bar.innerHTML = `<button class="pback" id="pBack" aria-label="${w.backFull}">${ICON.back}<span>${w.back}</span></button>
+    bar.innerHTML = `<button class="pback" id="pBack" aria-label="${w.back}: ${w.backFull}">${ICON.back}<span>${w.back}</span></button>
       <div class="ptitle" id="pTitle">${esc(typeof title === 'function' ? title(st.lang) : title)}</div>
       <div class="ptools">${extra}
-        <button class="pchip" id="pLang" aria-label="${w.langL}" title="${w.langL}">${w.lang}</button>
+        <button class="pchip" id="pLang" aria-label="${w.lang}, ${w.langL}" title="${w.langL}">${w.lang}</button>
         <button class="pchip" id="pSound" aria-pressed="${st.sound}" aria-label="${st.sound ? w.soundOn : w.soundOff}" title="${st.sound ? w.soundOn : w.soundOff}">${st.sound ? ICON.on : ICON.off}</button>
         <button class="pchip opt" id="pMotion" aria-pressed="${!st.still}" aria-label="${st.still ? w.motionOff : w.motionOn}" title="${st.still ? w.motionOff : w.motionOn}">${st.still ? ICON.play : ICON.pause}</button>
         <button class="pchip" id="pHelp" aria-label="${w.help}" title="${w.help}">${ICON.help}</button>
@@ -96,14 +96,21 @@ export function tips(key, getSteps, getLangNow) {
 
 // ---------- the proof panel
 let panelEl = null, panelRestore = null, panelOnClose = null;
-export function openPanel(html, { onClose, kind = '', lang = 'es' } = {}) {
+// peek: on a phone the sheet opens half way (the handle or a swipe opens the rest), so the room stays in view
+export function openPanel(html, { onClose, kind = '', lang = 'es', peek = false } = {}) {
   if (!panelEl) {
-    panelEl = document.createElement('aside'); panelEl.className = 'ppanel'; panelEl.setAttribute('role', 'dialog'); panelEl.setAttribute('aria-modal', 'false');
+    panelEl = document.createElement('div'); panelEl.className = 'ppanel'; panelEl.setAttribute('role', 'dialog'); panelEl.setAttribute('aria-modal', 'false');
     document.body.appendChild(panelEl);
   }
-  panelRestore = panelRestore || document.activeElement; panelOnClose = onClose;
-  panelEl.innerHTML = `<div class="dhead"><span class="mono">${esc(kind)}</span><button class="dclose" aria-label="${W[lang].close}">×</button></div><div class="dbody">${html}</div>`;
+  const was = panelEl.classList.contains('on'); panelRestore = panelRestore || document.activeElement; panelOnClose = onClose;
+  if (!was || !peek) panelEl.classList.toggle('peek', peek); panelEl.classList.toggle('can', peek);
+  panelEl.setAttribute('aria-label', kind || W[lang].expand);
+  panelEl.innerHTML = `<div class="dhead"><button class="dgrab" aria-expanded="${!panelEl.classList.contains('peek')}"><i></i><span class="sr">${W[lang].expand}</span></button><span class="mono">${esc(kind)}</span><button class="dclose" aria-label="${W[lang].close}">×</button></div><div class="dbody">${html}</div>`;
   panelEl.querySelector('.dclose').onclick = closePanel;
+  const grab = panelEl.querySelector('.dgrab'), head = panelEl.querySelector('.dhead'), size = (full) => { panelEl.classList.toggle('peek', !full); grab.setAttribute('aria-expanded', String(full)); grab.querySelector('span').textContent = full ? W[lang].shrink : W[lang].expand; };
+  grab.onclick = () => size(panelEl.classList.contains('peek'));
+  let y0 = null; head.onpointerdown = (e) => { y0 = e.target.closest('.dclose') ? null : e.clientY; };
+  head.onpointerup = (e) => { if (y0 == null || !panelEl.classList.contains('can')) return; const d = e.clientY - y0; y0 = null; if (d < -24) size(true); else if (d > 24) { if (panelEl.classList.contains('peek')) closePanel(); else size(false); } };
   requestAnimationFrame(() => panelEl.classList.add('on'));
   setTimeout(() => panelEl.querySelector('.dclose').focus(), 60);
   return panelEl;
@@ -112,6 +119,7 @@ export function closePanel() {
   if (!panelEl || !panelEl.classList.contains('on')) return false;
   panelEl.classList.remove('on');
   const r = panelRestore; panelRestore = null; if (r && r.focus) r.focus();
+  if (panelEl.contains(document.activeElement)) document.activeElement.blur();   // a closed panel keeps no focus
   const f = panelOnClose; panelOnClose = null; f && f();
   return true;
 }
@@ -125,10 +133,10 @@ export function toast(msg) {
 
 // ---------- a work's proof, with the site's own labels
 const L = {
-  es: { layer: 'Guardada en', block: 'Bloque', date: 'Fecha', tx: 'Transacción', file: 'Archivo', size: 'Tamaño', outs: 'Salidas con datos', supply: 'Ediciones', asset: 'Asset de Counterparty', enc: 'Codificación', insc: 'Inscripción', iid: 'ID de inscripción', sat: 'Sat', ar: 'Archivo en Arweave', series: 'Serie', chain: 'Cadena', std: 'Estándar', num: 'Número', rarity: 'Rareza', price: 'Precio', copies: 'También en Ordinals', twins: 'Inscrita también como', restamp: 'Re-stamp de', units: 'unidades', bytes: 'bytes', kb: 'llaves quemadas', confs: 'confirmaciones', disp: 'Dispensador abierto', left: 'quedan', live: 'en vivo', snap: 'instantánea del sitio',
+  es: { layer: 'Guardada en', block: 'Bloque', date: 'Fecha', tx: 'Transacción', file: 'Archivo', size: 'Tamaño', outs: 'Salidas con datos', supply: 'Ediciones', asset: 'Asset de Counterparty', enc: 'Codificación', insc: 'Inscripción', iid: 'ID de inscripción', sat: 'Sat', ar: 'Archivo en Arweave', series: 'Serie', chain: 'Cadena', std: 'Estándar', num: 'Número', rarity: 'Rareza', price: 'Precio', copies: 'También en Ordinals', twins: 'Inscrita también como', restamp: 'Re-stamp de', units: 'unidades', bytes: 'bytes', kb: 'llaves quemadas', confs: 'confirmaciones', disp: 'Dispensador abierto', left: 'quedan', live: 'en vivo', snap: 'instantánea del sitio', check: 'Revisa el dispensador en xcp.io antes de pagar. Es tu responsabilidad.',
     l_utxo: 'UTXO set · Bitcoin Stamps', l_witness: 'Witness del bloque · Ordinals', l_arweave: 'Arweave + Bitcoin', l_cp: 'Counterparty · imagen fuera de la cadena', l_x: 'Otra cadena',
     k_stamp: 'Arte UTXO', k_ordinal: 'Inscripción Ordinal', k_acme: 'Asset ACME', k_cp: 'Asset de Counterparty', k_x: 'Obra digital', enc_C: 'Clásico: multifirma 1 de 3', enc_O: 'OLGA: salidas P2WSH', copy: 'copia byte por byte del Stamp', alt: 'archivo alterno del Stamp', pointer: 'Huella SHA-256 y puntero en Bitcoin', nopointer: 'El puntero en Bitcoin no había confirmado en la última revisión del sitio', echo: 'Repetición de la inscripción' },
-  en: { layer: 'Stored in', block: 'Block', date: 'Date', tx: 'Transaction', file: 'File', size: 'Size', outs: 'Data outputs', supply: 'Editions', asset: 'Counterparty asset', enc: 'Encoding', insc: 'Inscription', iid: 'Inscription ID', sat: 'Sat', ar: 'Arweave file', series: 'Series', chain: 'Chain', std: 'Standard', num: 'Number', rarity: 'Rarity', price: 'Price', copies: 'Also on Ordinals', twins: 'Also inscribed as', restamp: 'Re-stamp of', units: 'units', bytes: 'bytes', kb: 'keys burned', confs: 'confirmations', disp: 'Open dispenser', left: 'left', live: 'live', snap: "site's snapshot",
+  en: { layer: 'Stored in', block: 'Block', date: 'Date', tx: 'Transaction', file: 'File', size: 'Size', outs: 'Data outputs', supply: 'Editions', asset: 'Counterparty asset', enc: 'Encoding', insc: 'Inscription', iid: 'Inscription ID', sat: 'Sat', ar: 'Arweave file', series: 'Series', chain: 'Chain', std: 'Standard', num: 'Number', rarity: 'Rarity', price: 'Price', copies: 'Also on Ordinals', twins: 'Also inscribed as', restamp: 'Re-stamp of', units: 'units', bytes: 'bytes', kb: 'keys burned', confs: 'confirmations', disp: 'Open dispenser', left: 'left', live: 'live', snap: "site's snapshot", check: 'Double-check the dispenser on xcp.io before you pay. It is your responsibility.',
     l_utxo: 'UTXO set · Bitcoin Stamps', l_witness: 'Block witness · Ordinals', l_arweave: 'Arweave + Bitcoin', l_cp: 'Counterparty · image kept off-chain', l_x: 'Another chain',
     k_stamp: 'UTXO art', k_ordinal: 'Ordinal inscription', k_acme: 'ACME asset', k_cp: 'Counterparty asset', k_x: 'Digital work', enc_C: 'Classic: bare 1-of-3 multisig', enc_O: 'OLGA: P2WSH outputs', copy: 'byte-for-byte copy of Stamp', alt: 'alternate file of Stamp', pointer: 'SHA-256 fingerprint and pointer on Bitcoin', nopointer: "The pointer on Bitcoin had not confirmed when the site last checked", echo: 'Repeat of inscription' },
 };
@@ -166,7 +174,7 @@ export function proofRows(w, lang, tip) {
   if (w.bytes) rows.push([l.size, fmt(w.bytes) + ' ' + l.bytes]);
   if (w.outs) rows.push([l.outs, fmt(w.outs) + (w.spo ? ' × ' + fmt(w.spo) + ' sats' : '')]);
   const eds = w.sup || w.edMax || w.eds;
-  if (eds) rows.push([l.supply, fmt(eds) + (w.edSupply != null && w.edMax ? ' · ' + fmt(w.edSupply) + (lang === 'es' ? ' acuñadas' : ' minted') : '') + (w.left != null ? ' · ' + fmt(w.left) + ' ' + l.left : '')]);
+  if (eds && w.kind !== 'cp') rows.push([l.supply, fmt(eds) + (w.edSupply != null && w.edMax ? ' · ' + fmt(w.edSupply) + (lang === 'es' ? ' acuñadas' : ' minted') : '') + (w.left != null ? ' · ' + fmt(w.left) + ' ' + l.left : '')]);
   if (w.sat) rows.push([l.sat, lang === 'es' && w.sat === 'uncommon' ? 'poco común' : w.sat]);
   if (w.asset && w.kind !== 'cp') rows.push([l.asset, w.asset]);
   if (w.kind === 'cp' && w.sup) rows.push([l.supply, fmt(w.sup) + ' ' + l.units]);
@@ -188,10 +196,13 @@ export function dispHtml(w, lang, live) {
   const d = (live && live[w.k]) || w.disp;
   if (!d || !d.length) return '';
   const l = L[lang], best = d.slice().sort((a, b) => a[0] - b[0])[0];
-  return `<p class="live"><i></i>${l.disp}: ${fmt(best[0])} sats · ${fmt(best[1])} ${l.left} <span style="color:var(--mute)">(${live && live[w.k] ? l.live : l.snap})</span></p>`;
+  return `<p class="live"><i></i>${l.disp}: ${fmt(best[0])} sats · ${fmt(best[1])} ${l.left} <span style="color:var(--mute)">(${live && live[w.k] ? l.live : l.snap})</span></p><p class="check">${l.check}</p>`;
 }
 export function noteOf(w, lang) { return (lang === 'es' ? w.note_es : w.note_en) || w.note_en || ''; }
 export const words = W;
+
+// ---------- a button pressed with the mouse or a finger gives the focus back, so the space bar, Enter and the arrows go to the room again; keyboard users keep theirs
+document.addEventListener('click', (e) => { const b = e.detail > 0 && e.target.closest && e.target.closest('button'); if (b && document.activeElement === b && !b.closest('.ppanel,.ptips,[role=dialog]')) b.blur(); });
 
 // ---------- the site hides a room (Back to a work, or closing) and may show it again: rooms stop sound and motion meanwhile
 const pauseFns = [];
